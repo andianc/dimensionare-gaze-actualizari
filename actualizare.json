@@ -1,0 +1,6 @@
+{
+ "versiune": "1.28.2",
+ "pachet": "DimensionareGaze_1.28.2.zip",
+ "sha256": "b32d34b25231cfe32f7db616fbc0d007c377455ae0bb119b58a0ad6f42f06f3c",
+ "note": "Versiunea 1.28.2: la 45° izometria se privește dinspre stradă, iar conducta iese din contor spre proprietate, nu în fața lui; programul avertizează când traseul din G2 trece spre stradă. Semnele de intrare și ieșire din pământ stau la aceeași distanță de cot. Aparatele coboară drept, iar «Refă izometria automat» actualizează și lungimile."
+}
