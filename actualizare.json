@@ -1,6 +1,6 @@
 {
- "versiune": "1.28.4",
- "pachet": "DimensionareGaze_1.28.4.zip",
- "sha256": "04b03401e6a0ed9719293f4cac060ba7cbe5bf33eb94b87e792e07094e0796fd",
- "note": "Versiunea 1.28.4: la casele noi conducta din exterior pornește aeriană, din oțel; îngropată, din PE, este doar porțiunea dintre tranzițiile OL-PE și PE-OL puse pe plan. Proiectele vechi rămân neschimbate."
+ "versiune": "1.29.0",
+ "pachet": "DimensionareGaze_1.29.0.zip",
+ "sha256": "c55e61248d3bc69bec60ed0190d649df81d905730377bec7d3ae2aa7415b77d5",
+ "note": "Versiunea 1.29.0: programul pune singur reducții. Dacă trebuie mărită doar o porțiune dintr-un tronson, se mărește numai ea, rotunjit în sus la 0,5 m, iar la capătul ei apar o reducție și un nod, în breviar, pe G2 și pe G3. Bifa «Reducții automate» e pornită la proiectele noi; proiectele mai vechi rămân neschimbate până când o bifați."
 }
