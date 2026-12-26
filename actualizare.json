@@ -1,6 +1,6 @@
 {
- "versiune": "1.28.3",
- "pachet": "DimensionareGaze_1.28.3.zip",
- "sha256": "6a6ddc487641b5f0cffcef0abc776265a72a4bc354200a78810592f7c9a8d5d6",
- "note": "Versiunea 1.28.3: la blocuri, pe izometria la 45°, conducta merge de la contor direct pe peretele clădirii, fără mers spre spate."
+ "versiune": "1.28.4",
+ "pachet": "DimensionareGaze_1.28.4.zip",
+ "sha256": "04b03401e6a0ed9719293f4cac060ba7cbe5bf33eb94b87e792e07094e0796fd",
+ "note": "Versiunea 1.28.4: la casele noi conducta din exterior pornește aeriană, din oțel; îngropată, din PE, este doar porțiunea dintre tranzițiile OL-PE și PE-OL puse pe plan. Proiectele vechi rămân neschimbate."
 }
