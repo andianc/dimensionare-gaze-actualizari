@@ -1,0 +1,6 @@
+{
+ "versiune": "1.28.1",
+ "pachet": "DimensionareGaze_1.28.1.zip",
+ "sha256": "c8d538f02e01f2d89b67b3126e9082c04fc082b390006156ca2b418585892def",
+ "note": "Versiunea 1.28.1: programul își ia singur versiunile noi de pe GitHub, fără cont și fără fișiere copiate de mână. Dacă în Setări e ales un folder pentru actualizări, goliți câmpul."
+}
