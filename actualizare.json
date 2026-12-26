@@ -1,6 +1,6 @@
 {
- "versiune": "1.32.0",
- "pachet": "DimensionareGaze_1.32.0.zip",
- "sha256": "d616d5bb507c750874c7d970882a0c0b408bee80199efc06948ba2612eab2c48",
- "note": "Modulul 4: dosarul definitiv, pe capitole, în Word și PDF. Grinzi ocolite pe izometrie. Traseu automat până la consumatori pe planul G2."
+ "versiune": "1.35.0",
+ "pachet": "DimensionareGaze_1.35.0.zip",
+ "sha256": "73426936e9147b3f78288f48ba550c484736e721e0134d338aa04736b5132c36",
+ "note": "Versiunea 1.35.0. Interfața, pentru 4 module: din proiect, din registru și din recente se deschide direct dosarul definitiv, cu starea lui; același meniu și bife pe pași peste tot; Setările sunt pe file; ultimul pas al proiectelor se numește «Proiect»; ATR-ul importat ajunge singur în dosar. Prețurile de deviz se scriu în fiecare racord sau extindere, nu în Setări. Dosarul definitiv scrie, la extinderi și la blocurile pe mai multe etaje, actele pentru I.S.C. și primărie după Legea 169/2026. Traseul automat stă la 10 cm de perete și între punctele obligatorii; aragazul se leagă din lateral sau din spate; centrala și aragazul alăturate își primesc fiecare robineții."
 }
