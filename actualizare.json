@@ -1,6 +1,6 @@
 {
- "versiune": "1.29.0",
- "pachet": "DimensionareGaze_1.29.0.zip",
- "sha256": "c55e61248d3bc69bec60ed0190d649df81d905730377bec7d3ae2aa7415b77d5",
- "note": "Versiunea 1.29.0: programul pune singur reducții. Dacă trebuie mărită doar o porțiune dintr-un tronson, se mărește numai ea, rotunjit în sus la 0,5 m, iar la capătul ei apar o reducție și un nod, în breviar, pe G2 și pe G3. Bifa «Reducții automate» e pornită la proiectele noi; proiectele mai vechi rămân neschimbate până când o bifați."
+ "versiune": "1.31.0",
+ "pachet": "DimensionareGaze_1.31.0.zip",
+ "sha256": "6fcba4e657152ee42b3e125a58461af5ec5a102f4afae33a38fc6f34f764f65d",
+ "note": "Traseu automat pe planul G2: programul trasează singur conducta de la contor la consumatori, la 10 cm de pereți sau îngropată la minimum 1 m de imobil, cu puncte obligatorii."
 }
