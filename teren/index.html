@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<title>Teren gaze</title>
+<meta name="claude:search" content="Aplicație de teren pentru proiectantul de instalații de gaze: schița casei și a terenului desenată cu degetul, contor și consumatori, traseul conductei calculat automat, coordonate GPS, poze și fișa trimisă ca PDF.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#14191d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Teren gaze">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="iconita-192.png">
+<link rel="apple-touch-icon" href="iconita-180.png">
+<link rel="stylesheet" href="stil.css">
+</head>
+<body>
+<main id="lista" hidden>
+  <header><h1>Teren gaze</h1><span id="versiune"></span></header>
+  <ul id="fise"></ul>
+  <p id="gol">Nicio fișă încă. Apasă «Fișă nouă» când ajungi la client.</p>
+  <button id="noua" class="mare">Fișă nouă</button>
+</main>
+<main id="fisa" hidden>
+  <header><button id="inapoi" aria-label="Înapoi la fișe">‹</button><h2 id="titlu"></h2><button id="trimite" class="galben">Trimite</button></header>
+  <section id="plan">
+    <canvas id="c"></canvas>
+    <div id="indiciu" hidden><span></span><label hidden>Lungime <input id="ultima" inputmode="decimal" autocomplete="off"> m</label><button>Gata</button></div>
+    <button id="nivel" class="plutitor"></button>
+    <button id="incadreaza" class="plutitor" aria-label="Arată tot"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
+    <div id="istoric"><button id="anuleaza" class="plutitor" aria-label="Anulează"><svg viewBox="0 0 24 24"><path d="M9 6 4 11l5 5M4 11h10a6 6 0 0 1 0 12"/></svg></button><button id="reface" class="plutitor" aria-label="Refă"><svg viewBox="0 0 24 24"><path d="m15 6 5 5-5 5M20 11H10a6 6 0 0 0 0 12"/></svg></button></div>
+    <button id="stare" hidden></button>
+    <button id="adauga" aria-label="Adaugă pe plan"><svg viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></svg></button>
+  </section>
+  <section id="date" hidden></section>
+  <section id="loc" hidden></section>
+  <section id="poze" hidden></section>
+  <nav></nav>
+</main>
+<div id="umbra" hidden></div>
+<div id="foaie" role="dialog" hidden></div>
+<div id="mesaj" role="status" hidden></div>
+<input type="file" id="aparat" accept="image/*" capture="environment" hidden>
+<input type="file" id="galerie" accept="image/*" multiple hidden>
+<script type="module" src="app.js"></script>
+</body>
+</html>
