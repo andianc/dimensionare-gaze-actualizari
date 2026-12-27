@@ -8,7 +8,7 @@ export class Harta {
   constructor(el, schimbat) {
     this.el = el; this.schimbat = schimbat; this.z = 18; this.x = px(25, 18); this.y = py(46, 18); this.dale = new Map();
     const d = new Map(); let dist = 0;
-    el.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; el.setPointerCapture(e.pointerId); d.set(e.pointerId, e); });
+    el.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; if ([...d.values()].some(q => q.pointerType === 'pen')) return; if (e.pointerType === 'pen') { d.clear(); dist = 0; } el.setPointerCapture(e.pointerId); d.set(e.pointerId, e); });
     el.addEventListener('pointermove', e => {
       const v = d.get(e.pointerId); if (!v) return; d.set(e.pointerId, e);
       if (d.size === 1) { this.x -= e.clientX - v.clientX; this.y -= e.clientY - v.clientY; this.arata(); }

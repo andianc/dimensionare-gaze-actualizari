@@ -1,5 +1,6 @@
 // Desenul schiței pe canvas; simbolurile au forma și mărimea celor de pe planșa G2 la 1:100.
-import { lungime, unitar, axe, eGol, scadereCapete, parcurge, distanta, INTRARE } from './geom.js';
+import { lungime, unitar, axe, eGol, parcurge, distanta, INTRARE } from './geom.js';
+import { prelungire, pregateste, lungimeInterioara } from './camere.js';
 export const nr = (v, z = 2) => v.toFixed(z).replace('.', ',');
 const NEGRU = '#14191d', ROSU = '#d9231c', ALBASTRU = '#1c62c4';
 
@@ -19,7 +20,8 @@ export function deseneaza(ctx, v, elemente, o = {}) {
     for (let y = Math.floor((v.oy - h) / S / pas) * pas; Y(y) > 0; y += pas) { ctx.strokeStyle = y % 5 ? '#e9edee' : '#d3dadc'; ctx.beginPath(); ctx.moveTo(0, Y(y)); ctx.lineTo(w, Y(y)); ctx.stroke(); }
   }
   const pereti = elemente.filter(e => e.tip === 'perete');
-  const capat = (w, q) => pereti.some(o => o !== w && distanta(q, o) < 0.03) ? w.grosime / 2 : 0;
+  if (o.camera) { const r = o.camera; ctx.fillStyle = '#fff1b8'; ctx.fillRect(X(r.x1), Y(r.y2), (r.x2 - r.x1) * S, (r.y2 - r.y1) * S); }
+  const capat = (w, q) => prelungire(w, q, pereti);
   const banda = (w, cul, plus) => { const u = unitar(w), i = capat(w, a(w)), j = capat(w, b(w)); linie({ x: w.x1 - u.x * i, y: w.y1 - u.y * i }, { x: w.x2 + u.x * j, y: w.y2 + u.y * j }, cul, Math.max(1.5, w.grosime * S + plus)); };
   const f = Math.max(1, v.dpr || 1);
   // Contur, apoi umplere: rămâne doar conturul exterior al pereților legați.
@@ -51,15 +53,23 @@ export function deseneaza(ctx, v, elemente, o = {}) {
       if (o.cote) text(nr(L, 2), (g.x1 + g.x2) / 2 - n.x * s * (h + 0.2), (g.y1 + g.y2) / 2 - n.y * s * (h + 0.2), 0.17, '#59646b', 'center', unghiText(u));
     }
   }
+  const camere = o.cote && pregateste(elemente);
   if (o.cote) for (const w of [...pereti, ...elemente.filter(e => e.tip === 'gard')]) {
-    const L = lungime(w) - (w.tip === 'perete' ? scadereCapete(w, elemente) : 0); if (L * S < 34 * f) continue;
+    const L = w.tip === 'perete' ? lungimeInterioara(camere, w, elemente) : lungime(w); if (L * S < 34 * f) continue;
     const m = locLiber(w, elemente);
-    text(nr(L), m.x, m.y, 0.2, eSel(w) ? '#7a5b00' : '#30393f', 'center', unghiText(unitar(w)), w.tip !== 'perete');
+    text(nr(L), m.x, m.y, 0.2, eSel(w) ? '#7a5b00' : '#30393f', 'center', unghiText(unitar(w)), w.tip !== 'perete' || w.grosime < 0.2);
   }
   for (const e of elemente.filter(e => e.tip === 'cota')) {
     const u = unitar(e), n = { x: -u.y, y: u.x }; linie(a(e), b(e), eSel(e) ? '#b98b00' : ALBASTRU, f);
     for (const p of [a(e), b(e)]) linie({ x: p.x - n.x * 0.12, y: p.y - n.y * 0.12 }, { x: p.x + n.x * 0.12, y: p.y + n.y * 0.12 }, ALBASTRU, f);
     text(nr(lungime(e)), (e.x1 + e.x2) / 2 + n.x * 0.15, (e.y1 + e.y2) / 2 + n.y * 0.15, 0.2, ALBASTRU, 'center', unghiText(u));
+  }
+
+  // Cât trece camera aleasă pe lângă colțurile celei de care e lipită.
+  for (const z of o.distante || []) if (Math.abs(z.val) > 0.005) {
+    const v = z.axa === 'x', n = v ? { x: 0.1, y: 0 } : { x: 0, y: 0.1 }; linie(z.p, z.q, ALBASTRU, 2 * f);
+    for (const p of [z.p, z.q]) linie({ x: p.x - n.x, y: p.y - n.y }, { x: p.x + n.x, y: p.y + n.y }, ALBASTRU, 2 * f);
+    const m = Math.max(0.24, 16 * f / S), k = z.spre * m * (v ? 1.45 : 0.85); text(nr(Math.abs(z.val)) + ' m', (z.p.x + z.q.x) / 2 + (v ? k : 0), (z.p.y + z.q.y) / 2 + (v ? 0 : k), m, ALBASTRU);
   }
 
   ctx.lineCap = 'round';

@@ -1,5 +1,6 @@
 // Fișele de teren stau în telefon (IndexedDB); pleacă de aici doar când proiectantul le trimite.
 import { eConducta, eLinie, idNou } from './geom.js';
+import { camere, numele, eBalcon } from './camere.js';
 let baza = null;
 const cere = r => new Promise((da, nu) => { r.onsuccess = () => da(r.result); r.onerror = () => nu(r.error); });
 async function db() {
@@ -32,7 +33,9 @@ export function inPgaz(f, { cuConducte = true } = {}) {
     if (e.putereKw) o.putereKw = e.putereKw;
     return o;
   };
-  const nivel = n => ({ numeNivel: n.nume === 'Parter' ? '' : n.nume, cotaNivel: n.cota, scara: 100, inaltimeCamere: n.inaltimeCamere, niveluri: [], elemente: n.elemente.filter(e => cuConducte || !eConducta(e)).map(el) });
+  // Balconul e în afara imobilului: programul nu îl socotește încăpere, iar geamurile spre el dau în exterior.
+  const balcoane = n => camere(n.elemente).map(r => numele(r, n.elemente)).filter(t => eBalcon(t?.text)).map(t => ({ tip: 'nu_incapere', x1: t.x1, y1: t.y1 }));
+  const nivel = n => ({ numeNivel: n.nume === 'Parter' ? '' : n.nume, cotaNivel: n.cota, scara: 100, inaltimeCamere: n.inaltimeCamere, niveluri: [], elemente: [...n.elemente.filter(e => cuConducte || !eConducta(e)).map(el), ...balcoane(n)] });
   const plan = nivel(f.niveluri[0]); plan.niveluri = f.niveluri.slice(1).map(nivel);
   const contor = f.niveluri.flatMap(n => n.elemente).find(e => ['PRM', 'PM', 'Contor'].includes(e.simbol));
   const p = {
