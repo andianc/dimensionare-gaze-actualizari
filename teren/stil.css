@@ -84,3 +84,9 @@ ul.lipsa{margin:8px 0 12px;padding:0;list-style:none}ul.lipsa li{padding:9px 0;b
 .alege.sir{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-inline:-16px;padding-inline:16px}.alege.sir button{flex:none}
 .rand.mic button{white-space:nowrap;padding:0 4px;font-size:16px}
 [hidden]{display:none!important}
+
+.total{background:var(--n);color:#fff;border-radius:14px;padding:14px 18px;font-weight:600}.total b{display:block;font-size:32px;line-height:1.15;font-variant-numeric:tabular-nums}.total span{color:#c3ccd0;font-size:15px}
+.randuri{list-style:none;margin:0 0 14px;padding:0}.randuri li{display:flex;gap:14px;justify-content:space-between;padding:9px 0;border-bottom:1px solid var(--l);font-size:16px}.randuri span{flex:1}.randuri b{flex:none;white-space:nowrap;font-variant-numeric:tabular-nums}.randuri small{display:block;color:var(--s);font-size:14px}
+.atentie{margin:12px 0;padding:10px 14px 10px 32px;border:2px solid var(--g);border-radius:12px;font-size:16px}
+details{margin-top:14px}summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer}summary::before{content:"›";font-size:24px;margin-right:10px;transition:transform .15s}details[open] summary::before{transform:rotate(90deg)}
+.rand.coloana{flex-direction:column;margin-top:22px}.rand.coloana>*{flex:none}

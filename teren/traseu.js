@@ -8,6 +8,9 @@ export const pregateste = () => punte ??= (async () => {
   return (await r.getAssemblyExports(r.getConfig().mainAssemblyName)).Punte;
 })().catch(e => { punte = null; throw e; });
 
+/** Prețul lucrării, din calculul ofertei programului; cererea e descrisă în DevizTeren.vb. */
+export const deviz = async cerere => JSON.parse((await pregateste()).Deviz(JSON.stringify(cerere)));
+
 /** Trasează nivelul dat. Robineții, electrovalvele și detectoarele le pune programul de pe calculator, la import. */
 export async function traseaza(f, nivel) {
   const P = await pregateste();
