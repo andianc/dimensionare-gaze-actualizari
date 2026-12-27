@@ -1,6 +1,6 @@
 {
- "versiune": "1.38.3",
- "pachet": "DimensionareGaze_1.38.3.zip",
- "sha256": "ed7cda12260575c9e26a4583b94380e7c832414ced34661b3ee680e9b59803f4",
- "note": "Planul G2: după tragerea unui perete, peretele comun dintre două camere rămâne unul singur, de 10 cm, pe toată lungimea. Partea care ajunge la exterior revine la 30 cm."
+ "versiune": "1.39.0",
+ "pachet": "DimensionareGaze_1.39.0.zip",
+ "sha256": "7b02edba3c3147fd08b62e7d3ace46ad85535b4216e09908bcecef745d11e419",
+ "note": "Interfață nouă: starea fiecărui pas, ce mai lipsește și cum se rezolvă, ajutor pe pas (F1), neconformele primele, căutarea comenzilor cu Ctrl+K, panouri care se strâng la scalare 150%."
 }
