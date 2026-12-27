@@ -1,4 +1,5 @@
 import * as G from './geom.js';
+import * as C from './camere.js';
 import { deseneaza, nr } from './desen.js';
 import * as D from './date.js';
 import { construiestePdf } from './pdf.js';
@@ -14,6 +15,7 @@ function h(tip, at = {}, ...copii) {
 const numar = t => { const v = parseFloat(String(t).replace(',', '.')); return Number.isFinite(v) ? v : null; };
 let f = null, niv = 0, sel = null, unealta = null, inceput = null, ghid = null, lupa = null;
 let inapoi = [], inainte = [], ver = 0, ultimulPerete = null, camera = null;
+let cam = null; // camera aleasă pentru mutare: un punct din mijlocul ei
 const elem = () => f.niveluri[niv].elemente;
 const ales = () => elem().find(e => e.id === sel) || null;
 
@@ -28,7 +30,7 @@ async function arataLista() {
 const numeFisa = x => x.client || x.adresa || 'Fișă fără nume';
 async function deschide(id) {
   f = await D.fisa(id); if (!f) return arataLista();
-  niv = 0; sel = null; inapoi = []; inainte = [];
+  niv = 0; sel = cam = null; inapoi = []; inainte = [];
   $('lista').hidden = true; $('fisa').hidden = false; pagina('plan'); incadreaza();
 }
 $('noua').onclick = async () => { const x = D.fisaNoua(); await D.salveaza(x); navigator.storage?.persist?.(); deschide(x.id); };
@@ -37,7 +39,7 @@ $('inapoi').onclick = async () => { await salveazaAcum(); arataLista(); };
 const PAGINI = { plan: 'Plan', date: 'Date', loc: 'Loc', poze: 'Poze' };
 $('fisa').querySelector('nav').replaceChildren(...Object.entries(PAGINI).map(([k, t]) => h('button', { role: 'tab', 'data-p': k, onclick: () => pagina(k) }, t)));
 function pagina(p) {
-  inchideFoaia(); lasaUnealta(); sel = null; $('titlu').textContent = numeFisa(f);
+  inchideFoaia(); lasaUnealta(); sel = cam = null; $('titlu').textContent = numeFisa(f);
   for (const k in PAGINI) $(k).hidden = k !== p;
   document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.p === p));
   if (p === 'plan') { masoara(); arata(); } if (p === 'date') paginaDate(); if (p === 'loc') paginaLoc(); if (p === 'poze') paginaPoze();
@@ -54,7 +56,7 @@ function schimba(ce, retraseaza = false) {
   if (instantaneu() !== vechi) { inapoi.push(vechi); if (inapoi.length > 80) inapoi.shift(); inainte = []; ver++; salveaza(); if (retraseaza) traseuAutomat(); }
   arata(); return r;
 }
-function mergiLa(din, spre) { if (!din.length) return; spre.push(instantaneu()); [f.niveluri, niv] = JSON.parse(din.pop()); ver++; if (!ales()) { sel = null; inchideFoaia(); } else arataProprietati(); $('stare').hidden = true; salveaza(); arata(); }
+function mergiLa(din, spre) { if (!din.length) return; spre.push(instantaneu()); [f.niveluri, niv] = JSON.parse(din.pop()); ver++; cam = null; if (!ales()) { sel = null; inchideFoaia(); } else arataProprietati(); $('stare').hidden = true; salveaza(); arata(); }
 $('anuleaza').onclick = () => mergiLa(inapoi, inainte); $('reface').onclick = () => mergiLa(inainte, inapoi);
 
 // ------------------------- vederea -------------------------
@@ -73,8 +75,8 @@ $('incadreaza').onclick = () => incadreaza();
 let cerut = false; const arata = () => { if (!cerut) { cerut = true; requestAnimationFrame(() => { cerut = false; if (f && !$('plan').hidden) desen(); }); } };
 function desen() {
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
-  const lista = ghid?.elemente ? [...elem(), ...ghid.elemente] : elem();
-  deseneaza(ctx, v, lista, { grila: true, cote: true, selectat: sel, poze: pozeNivel() });
+  const lista = ghid?.lista || (ghid?.elemente ? [...elem(), ...ghid.elemente] : elem()), aleasa = ghid?.camera || (cam && cameraAleasa());
+  deseneaza(ctx, v, lista, { grila: true, cote: true, selectat: sel, poze: pozeNivel(), camera: aleasa?.r, distante: aleasa?.d });
   const X = x => v.ox + x * v.s, Y = y => v.oy - y * v.s, d = v.dpr;
   if (ghid?.p) {
     ctx.strokeStyle = '#1c62c4'; ctx.lineWidth = d; ctx.setLineDash([5 * d, 5 * d]);
@@ -96,38 +98,59 @@ const pozeNivel = () => f.poze.map((p, i) => ({ ...p, nr: i + 1 })).filter(p => 
 
 // ------------------------- degetele -------------------------
 const degete = new Map(); let prins = null, ciupit = null;
+// Stylusul are întâietate: mâna sprijinită pe ecran nu desenează și nu mută nimic; cu două degete planul se mută și se mărește oricând.
+let stylus = 0; const eStylus = e => e.pointerType === 'pen' && !!(stylus = Date.now());
+const palma = e => e.pointerType === 'touch' && (Math.max(e.width || 0, e.height || 0) > 60 || [...degete.values()].some(q => q.pointerType === 'pen'));
+function renunta() { if (prins?.vechi) [f.niveluri, niv] = JSON.parse(prins.vechi); if (prins?.cam) cam = mijloc(prins.cam.r); prins = ciupit = ghid = lupa = inceput = null; }
+// Fără asta, pe iPad scrierea de mână a sistemului poate înghiți liniile scurte trase cu stylusul.
+c.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
 c.addEventListener('pointerdown', e => {
+  if (palma(e)) return; if (eStylus(e) && degete.size) { renunta(); degete.clear(); }
   c.setPointerCapture(e.pointerId); degete.set(e.pointerId, e);
-  if (degete.size === 2) { if (prins?.vechi) { [f.niveluri, niv] = JSON.parse(prins.vechi); } prins = null; ghid = lupa = null; inceput = null; ciupit = ciupitura(); arata(); return; }
-  if (degete.size > 2) return;
+  if (degete.size === 2) { renunta(); ciupit = ciupitura(); arata(); return; }
+  if (degete.size > 2 || (e.pointerType === 'touch' && Date.now() - stylus < 1500)) return;
   const p = spreMetri(e); prins = { e, p, mutat: false };
   if (unealta) incepe(p, e);
+  else if (cam) { const a = cameraAleasa(); if (a && C.contine(a.r, p, Math.max(0.15, raza(14)))) prins.cam = a; }
   else { const el = ales(); if (el && loveste(p, [el])) prins.el = el; }
 });
 c.addEventListener('pointermove', e => {
-  if (!degete.has(e.pointerId)) return; const ultim = degete.get(e.pointerId); degete.set(e.pointerId, e);
+  eStylus(e); if (!degete.has(e.pointerId)) return; const ultim = degete.get(e.pointerId); degete.set(e.pointerId, e);
   if (degete.size === 2 && ciupit) { const n = ciupitura(), r = c.getBoundingClientRect(), k = Math.max(8 * v.dpr, Math.min(400 * v.dpr, v.s * n.d / ciupit.d)) / v.s, mx = (n.x - r.left) * v.dpr, my = (n.y - r.top) * v.dpr, ax = (ciupit.x - r.left) * v.dpr, ay = (ciupit.y - r.top) * v.dpr; v.ox = mx - (ax - v.ox) * k; v.oy = my - (ay - v.oy) * k; v.s *= k; ciupit = n; arata(); return; }
   if (!prins) return;
   if (!prins.mutat && Math.hypot(e.clientX - prins.e.clientX, e.clientY - prins.e.clientY) < 9) return;
   prins.mutat = true; const p = spreMetri(e);
   if (unealta) { arataLupa(e); continua(p); arata(); return; }
+  if (prins.cam) { trageCamera(p); arata(); return; }
   if (prins.el) { arataLupa(e); trage(p); arata(); return; }
   v.ox += (e.clientX - ultim.clientX) * v.dpr; v.oy += (e.clientY - ultim.clientY) * v.dpr; arata();
 });
-function arataLupa(e) { if (e.pointerType === 'mouse') return; const r = c.getBoundingClientRect(); lupa = { x: (e.clientX - r.left) * v.dpr, y: (e.clientY - r.top) * v.dpr }; }
+function arataLupa(e) { if (e.pointerType !== 'touch') return; const r = c.getBoundingClientRect(); lupa = { x: (e.clientX - r.left) * v.dpr, y: (e.clientY - r.top) * v.dpr }; }
 const ciupitura = () => { const [a, b] = [...degete.values()]; return { d: Math.max(20, Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY)), x: (a.clientX + b.clientX) / 2, y: (a.clientY + b.clientY) / 2 }; };
 const ridica = e => {
-  if (!degete.delete(e.pointerId)) return; ciupit = null; lupa = null;
+  eStylus(e); if (!degete.delete(e.pointerId)) return; ciupit = null; lupa = null;
   const a = prins; prins = null; if (!a) { arata(); return; }
   const p = spreMetri(e);
-  if (e.type === 'pointercancel') { if (a.vechi) [f.niveluri, niv] = JSON.parse(a.vechi); ghid = inceput = null; arata(); return; }
+  if (e.type === 'pointercancel') { prins = a; renunta(); arata(); return; }
   if (unealta) termina(p, a.mutat);
+  else if (a.cam && a.mutat) lasaCamera(a);
   else if (a.el && a.mutat) lasa(a);
-  else if (!a.mutat) { const poza = pozeNivel().find(q => q.x !== undefined && Math.hypot(q.x - p.x, q.y - p.y) < raza(18)); if (poza && !sel) foaiePoza(poza.id); else selecteaza(loveste(p, elem())); }
+  else if (!a.mutat) { const poza = pozeNivel().find(q => q.x !== undefined && Math.hypot(q.x - p.x, q.y - p.y) < raza(18)); if (poza && !sel) foaiePoza(poza.id); else atinge(p, e); }
   arata();
 };
 c.addEventListener('pointerup', ridica); c.addEventListener('pointercancel', ridica);
 c.addEventListener('wheel', e => { e.preventDefault(); const r = c.getBoundingClientRect(), k = e.deltaY < 0 ? 1.15 : 1 / 1.15, x = (e.clientX - r.left) * v.dpr, y = (e.clientY - r.top) * v.dpr; v.ox = x - (x - v.ox) * k; v.oy = y - (y - v.oy) * k; v.s *= k; arata(); }, { passive: false });
+
+// Într-o cameră se așteaptă puțin după prima atingere: a doua, imediat, alege camera pentru mutare.
+let atins = null;
+function atinge(p, e) {
+  const dublu = atins && Date.now() - atins.t < 420 && Math.hypot(e.clientX - atins.x, e.clientY - atins.y) < 36; clearTimeout(atins?.ceas); atins = null;
+  const r = C.camere(elem()).find(q => C.contine(q, p));
+  if (dublu && r) { if (r.dreptunghi) alegeCamera(r); else spune('Se pot muta doar camerele dreptunghiulare.'); return; }
+  const el = loveste(p, elem()), acum = () => { if (cam && r && C.contine(r, cam)) return; selecteaza(el); };
+  if (!r || el?.tip === 'simbol') return acum();
+  const x = f.id, n = niv, plan = ver; atins = { t: Date.now(), x: e.clientX, y: e.clientY, ceas: setTimeout(() => { if (f?.id === x && niv === n && ver === plan && !unealta && !$('plan').hidden) acum(); }, 300) };
+}
 
 /** Elementul de sub deget; cele mici au întâietate față de pereți. */
 function loveste(p, lista) {
@@ -152,14 +175,94 @@ function trage(p) {
     else for (const i of [1, 2]) { e['x' + i] = G.r4(e['x' + i] + g(dx)); e['y' + i] = G.r4(e['y' + i] + g(dy)); }
     return;
   }
+  if (e.tip === 'perete') { const b = C.pregateste(l), q = C.laturaPeretelui(b, e); if (q) { const k = q.s === 'st' || q.s === 'dr' ? dx : dy, n = C.mutaLatura(b.rooms, q.i, q.s, g(k)); prins.schita = n ? puneCamere(b, n, {}, prins.schita) : reia(prins.schita); return; } }
   if (e.tip === 'perete' || e.tip === 'conducta') { const u = G.unitar(e), n = { x: -u.y, y: u.x }, d = g(dx * n.x + dy * n.y); G.mutaLinie(l, e, n.x * d, n.y * d); return; }
   e.x1 = G.r4(e.x1 + dx); e.y1 = G.r4(e.y1 + dy);
 }
+// ------------------------- camerele -------------------------
+const inlocuieste = l => { const e = elem(); e.length = 0; e.push(...l); };
+const reia = schita => { if (schita) inlocuieste(JSON.parse(schita)); return schita; };
+/** Pune pe plan camerele noi, dacă fiecare rămâne întreagă; altfel rămâne ultima schiță bună. */
+function puneCamere(b, rooms, o = {}, inainte = null) {
+  const l = C.construieste(b, rooms, o); if (!C.curat(rooms, l)) return reia(inainte);
+  inlocuieste(l); return JSON.stringify(l);
+}
+/** Camera aleasă: locul ei, schița pregătită și distanțele până la colțurile vecinelor. */
+function cameraAleasa() {
+  if (cameraAleasa.ver === ver && cameraAleasa.cam === cam && cameraAleasa.l === elem() && !prins?.cam) return cameraAleasa.r;
+  const b = C.pregateste(elem()), i = b.rooms.findIndex(r => C.contine(r, cam)); const r = i < 0 ? null : { b, i, r: b.rooms[i], d: C.distante(b.rooms, i) };
+  Object.assign(cameraAleasa, { ver, cam, l: elem(), r }); return r;
+}
+const mijloc = r => ({ x: (r.x1 + r.x2) / 2, y: (r.y1 + r.y2) / 2 });
+const numeCamera = r => C.numele(r, elem())?.text || 'Cameră';
+function alegeCamera(r) { $('mesaj').hidden = true; sel = null; cam = mijloc(r); arataCamera(); tineInVedere([{ tip: 'cota', x1: r.x1, y1: r.y1, x2: r.x2, y2: r.y2 }, { tip: 'cota', x1: r.x1, y1: r.y1, x2: r.x2, y2: r.y2 }]); arata(); }
+function trageCamera(p) {
+  const a = prins.cam; if (!prins.vechi) prins.vechi = instantaneu(); else [f.niveluri, niv] = JSON.parse(prins.vechi);
+  const altele = a.b.rooms.filter((_, i) => i !== a.i), o = a.r, dx = p.x - prins.p.x, dy = p.y - prins.p.y, m = C.asaza({ ...o, x1: o.x1 + dx, x2: o.x2 + dx, y1: o.y1 + dy, y2: o.y2 + dy }, altele, raza(22), a.b.libere);
+  let schita = null; const n = a.b.rooms.slice(); n[a.i] = m.r;
+  if (m.bun) { schita = puneCamere(a.b, n, { mutata: a.i, faraConducte: true }); if (schita) Object.assign(prins, { schita, bune: n }); }
+  if (!schita) reia(prins.schita);
+  const bune = prins.bune || a.b.rooms; ghid = { camera: { r: bune[a.i], d: C.distante(bune, a.i) } }; cam = mijloc(bune[a.i]);
+}
+function lasaCamera(a) {
+  ghid = null; if (a.bune) { inapoi.push(a.vechi); inainte = []; ver++; salveaza(); traseuAutomat(); }
+  arataCamera();
+}
+/** O schimbare scrisă în foaia camerei; dacă nu încape, planul rămâne cum era. */
+function schimbaCamere(b, rooms, o, i = o.mutata) {
+  if (!rooms) return spune('Nu încape: ar ajunge peste altă cameră.');
+  let pus = null; schimba(() => { pus = puneCamere(b, rooms, { ...o, faraConducte: true }); }, true);
+  if (!pus) spune('Nu încape: ar ajunge peste altă cameră.'); else if (i >= 0 && cam) cam = mijloc(rooms[i]);
+}
+const CAPETE = { sus: 'sus', jos: 'jos', st: 'în stânga', dr: 'în dreapta' };
+function arataCamera() {
+  const a = cam && cameraAleasa(); if (!a) { cam = null; return inchideFoaia(); }
+  const { b, i, r } = a, gata = () => { arataCamera(); arata(); }, camp = (t, val, pune, o) => campNumar(t, val, x => { pune(x); gata(); }, o);
+  const lung = Math.max(0, ...a.d.map(q => q.ating)), vecina = a.d.filter(q => q.ating === lung).slice(0, 2);
+  foaie([
+    h('div', { class: 'cap' }, h('b', {}, numeCamera(r)), h('button', { class: 'rosu', onclick: () => stergeCamera(a) }, 'Șterge'), h('button', { 'aria-label': 'Închide', onclick: () => selecteaza(null) }, '✕')),
+    h('p', { class: 'nota' }, 'Trage camera pe plan sau mut-o cu 10 cm:'),
+    h('div', { class: 'rand sageti' }, [['←', 'stânga', 'x', -1], ['↑', 'sus', 'y', 1], ['↓', 'jos', 'y', -1], ['→', 'dreapta', 'x', 1]].map(([semn, spre, k, d]) => { const nou = C.pas(b, i, k, d); return h('button', { class: 'simplu', disabled: !nou, 'aria-label': 'Mută 10 cm spre ' + spre, onclick: () => { const n = b.rooms.slice(); n[i] = nou; schimbaCamere(b, n, { mutata: i }); gata(); } }, semn); })),
+    h('div', { class: 'campuri' },
+      camp('Lungime ↔ interior (m)', r.x2 - r.x1, x => schimbaCamere(b, C.impinge(b.rooms, i, 'dr', x - (r.x2 - r.x1)), {}, i), { min: 0.5 }), camp('Lățime ↕ interior (m)', r.y2 - r.y1, x => schimbaCamere(b, C.impinge(b.rooms, i, 'sus', x - (r.y2 - r.y1)), {}, i), { min: 0.5 }),
+      vecina.reverse().map(q => camp(`Colț ${CAPETE[q.capat]}, față de ${numeCamera(b.rooms[q.j])} (m)`, Math.abs(q.val), x => {
+        // Se păstrează partea în care trece camera; de la colțuri aliniate, camera iese în afară.
+        const nou = q.val < 0 ? -x : x, d = (nou - q.val) * (q.capat === 'sus' || q.capat === 'dr' ? 1 : -1), k = q.capat === 'sus' || q.capat === 'jos' ? 'y' : 'x', n = b.rooms.slice(); n[i] = { ...r, [k + '1']: G.r4(r[k + '1'] + d), [k + '2']: G.r4(r[k + '2'] + d) };
+        schimbaCamere(b, n.some((z, j) => j !== i && C.sePeste(z, n[i])) ? null : n, { mutata: i });
+      })))
+  ], { props: true });
+}
+function stergeCamera({ b, i, r }) {
+  const nume = C.numele(r, elem()), pastrate = b.rooms.map((_, j) => j).filter(j => j !== i);
+  // Pereții comuni rămân ai camerelor vecine și redevin exteriori.
+  const goluri = new Map([...b.goluri].map(([g, de]) => [g, de.filter(q => q.i !== i).map(q => ({ ...q, i: pastrate.indexOf(q.i) }))])), afara = [...goluri].filter(([, de]) => !de.length).map(([g]) => g);
+  const c = { ...b, elemente: b.elemente.filter(e => e !== nume && !afara.includes(e)), rooms: pastrate.map(j => b.rooms[j]), laturi: pastrate.map(j => b.laturi[j]), goluri: new Map([...goluri].filter(([, de]) => de.length)), inauntru: new Map([...b.inauntru].map(([e, l]) => [e, l.filter(j => j !== i).map(j => pastrate.indexOf(j))]).filter(([, l]) => l.length)) };
+  schimba(() => inlocuieste(C.construieste(c, c.rooms, { faraConducte: true })), true); selecteaza(null);
+}
+/** Numele schimbat în «Balcon» (sau din el) schimbă și grosimea pereților și distanța față de cameră. */
+function schimbaNumele(e, text) {
+  const l = elem(), b = C.pregateste(l), i = b.rooms.findIndex(r => C.contine(r, { x: e.x1, y: e.y1 })), balcon = C.eBalcon(text); e.text = text;
+  if (i < 0 || !!b.rooms[i].balcon === balcon) return;
+  const r = { ...b.rooms[i], balcon }, n = b.rooms.slice(), m = C.asaza(r, n.filter((_, j) => j !== i), 0.3, b.libere); n[i] = m.bun ? m.r : r; puneCamere(b, n, { mutata: i });
+}
+
 function lasa(a) {
   ghid = null; if (!a.vechi) return; const e = ales(); if (e) asaza(e);
   inapoi.push(a.vechi); inainte = []; ver++; salveaza();
   if (e && (e.tip === 'perete' || G.eGol(e) || e.tip === 'simbol' || e.tip === 'punct_traseu')) traseuAutomat();
   if (e) arataProprietati();
+}
+/** Lungimea scrisă la un perete de cameră schimbă camera; vecinele se mută întregi, cu mărimile lor. */
+function lungimePerete(e, L, d) {
+  const b = C.pregateste(elem()), q = C.laturaPeretelui(b, e); if (!q) return G.schimbaLungimea(elem(), e, L);
+  const n = C.impinge(b.rooms, q.i, C.capatul(q.s), d); if (!n || !puneCamere(b, n)) spune('Nu încape: ar ajunge peste altă cameră.');
+}
+/** Grosimea nouă nu schimbă camerele: peretele exterior crește în afară, cel comun depărtează vecina. */
+function grosimePeretelui(e, x) {
+  const b = C.pregateste(elem()), q = C.laturaPeretelui(b, e); if (!q) return false; const veche = e.grosime, comun = C.vecine(b.rooms, q.i, q.s).length && b.laturi[q.i][q.s].find(o => o.w === e)?.comun;
+  if (comun && x > 0.5) { spune('Peretele dintre două camere poate avea cel mult 50 cm.'); return true; }
+  const n = comun ? C.impinge(b.rooms, q.i, q.s, (q.s === 'dr' || q.s === 'sus' ? 1 : -1) * (x - veche), true) : b.rooms; if (!comun) e.grosime = x;
+  if (!n || !puneCamere(b, n)) { e.grosime = veche; spune('Nu încape: ar ajunge peste altă cameră.'); } return true;
 }
 /** Unde ajunge un simbol lăsat pe plan: aparatul la perete, semnul de pământ pe conductă, intrarea în axul peretelui. */
 function asaza(e) {
@@ -191,7 +294,7 @@ const UNELTE = {
 const GRUPURI = [['Casă și teren', ['camera', 'perete', 'usa', 'fereastra', 'gard', 'cota', 'text', 'poza']], ['Gaz', ['PRM', 'Contor', 'CT', 'MG', 'Conv', 'Arz', 'intrare', 'punct', 'IP', 'EP', 'conducta', 'Coloana']]];
 $('adauga').onclick = () => {
   const grupuri = GRUPURI.map(([t, l]) => [h('div', { class: 'grup' }, t), h('div', { class: 'placi' }, [...l, ...(t === 'Gaz' && f.niveluri.length > 1 ? ['Niv'] : [])].map(k => h('button', { 'data-u': k, onclick: () => alegeUnealta(k) }, imagine(k), UNELTE[k].nume)))]);
-  sel = null; foaie([...grupuri.flat()]); arata();
+  sel = cam = null; foaie([...grupuri.flat()]); arata();
 };
 /** Pictograma unei unelte: chiar desenul elementului. */
 function imagine(k) {
@@ -208,7 +311,7 @@ function imagine(k) {
   return q;
 }
 function alegeUnealta(k) {
-  inchideFoaia(); sel = null; unealta = k; inceput = ghid = null; ultimulPerete = null;
+  inchideFoaia(); sel = cam = null; unealta = k; inceput = ghid = null; ultimulPerete = null;
   $('indiciu').firstElementChild.textContent = UNELTE[k].indiciu; $('indiciu').querySelector('label').hidden = true;
   $('indiciu').lastElementChild.textContent = UNELTE[k].linie ? 'Gata' : 'Renunță';
   $('indiciu').hidden = false; $('adauga').hidden = $('nivel').hidden = $('incadreaza').hidden = $('stare').hidden = true;
@@ -234,13 +337,14 @@ function continua(p) {
     let q = G.atrage(p, l, raza(20), null, unealta === 'conducta' ? null : 'conducta');
     if (unealta === 'conducta') { const s = l.find(e => e.tip === 'simbol' && Math.hypot(e.x1 - p.x, e.y1 - p.y) < raza(24)); if (s) q = { x: s.x1, y: s.y1, fel: 'capat' }; }
     if (unealta !== 'cota' && (q.fel !== 'capat' || unealta === 'perete')) { const o = G.orto(inceput, q); if (!(unealta === 'gard' && Math.min(Math.abs(p.x - inceput.x), Math.abs(p.y - inceput.y)) > 0.25 * Math.hypot(p.x - inceput.x, p.y - inceput.y))) q = o; }
-    ghid = { p: q, elemente: [{ ...u.linie, ...(unealta === 'perete' ? { grosime: grosimeUltima() } : {}), x1: inceput.x, y1: inceput.y, x2: q.x, y2: q.y }] };
+    ghid = { p: q, elemente: [{ ...u.linie, ...(unealta === 'perete' ? { grosime: grosimePerete(inceput, q) } : {}), x1: inceput.x, y1: inceput.y, x2: q.x, y2: q.y }] };
   } else if (unealta === 'camera') {
-    const q = G.atrage(p, l, raza(20)), k = (x1, y1, x2, y2) => ({ tip: 'perete', grosime: grosimeUltima(), x1, y1, x2, y2 }), a = inceput;
+    const q = G.atrage(p, l, raza(20)), k = (x1, y1, x2, y2) => ({ tip: 'perete', grosime: C.EXTERIOR, x1, y1, x2, y2 }), a = inceput;
     ghid = { p: q, elemente: [k(a.x, a.y, q.x, a.y), k(q.x, a.y, q.x, q.y), k(q.x, q.y, a.x, q.y), k(a.x, q.y, a.x, a.y)].filter(e => G.lungime(e) > 0.01) };
   } else ghid = { elemente: [nou(p)].filter(Boolean) };
 }
-const grosimeUltima = () => elem().filter(e => e.tip === 'perete').at(-1)?.grosime || 0.3;
+/** Peretele desenat de mână: interior dacă stă într-o cameră, altfel exterior. */
+const grosimePerete = (a, b) => C.camere(elem()).some(r => C.contine(r, { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 })) ? C.INTERIOR : C.EXTERIOR;
 /** Elementul pe care unealta l-ar pune în punctul dat (o ușă are nevoie de un perete). */
 function nou(p) {
   const u = UNELTE[unealta], l = elem();
@@ -269,29 +373,42 @@ function termina(p, mutat) {
 }
 
 // ------------------------- camera cu cote -------------------------
-const CAMERE = ['Bucătărie', 'Living', 'Dormitor', 'Hol', 'Baie', 'Cameră tehnică', 'Cămară', 'Garaj'];
+const CAMERE = ['Bucătărie', 'Living', 'Dormitor', 'Hol', 'Baie', 'Cameră tehnică', 'Cămară', 'Garaj', 'Balcon'];
 function foaieCamera(p, tras) {
-  const l = elem(), pereti = l.filter(e => e.tip === 'perete');
-  camera = { grosime: grosimeUltima(), inaltime: 0, nume: '', L: 4, l: 3, sx: 1, sy: 1, x: 0, y: 0 };
-  let rand = null; // peretele de care se lipește: camera pornește din capătul mai apropiat de deget
-  if (tras) { const { a, q } = tras, g = camera.grosime; Object.assign(camera, { x: a.x, y: a.y, sx: Math.sign(q.x - a.x), sy: Math.sign(q.y - a.y), L: Math.max(0.5, Math.abs(q.x - a.x) - g), l: Math.max(0.5, Math.abs(q.y - a.y) - g) }); }
+  const l = elem(), b = C.pregateste(l); camera = { inaltime: 0, nume: '', L: 4, l: 3, sx: 1, sy: 1, x: 0, y: 0 };
+  // Camera se lipește de latura cea mai apropiată de deget și pornește din colțul mai apropiat; altfel, de un perete desenat de mână.
+  let rand = null; const balcon = () => C.eBalcon(camera.nume);
+  if (tras) { const { a, q } = tras, h = C.EXTERIOR; Object.assign(camera, { sx: Math.sign(q.x - a.x), sy: Math.sign(q.y - a.y), L: Math.max(0.5, Math.abs(q.x - a.x) - h), l: Math.max(0.5, Math.abs(q.y - a.y) - h) }); camera.x = a.x + camera.sx * h / 2; camera.y = a.y + camera.sy * h / 2; }
   else {
-    const w = pereti.filter(e => Math.min(Math.abs(e.x1 - e.x2), Math.abs(e.y1 - e.y2)) < 0.02).map(e => ({ e, d: G.distanta(p, e) })).sort((a, b) => a.d - b.d)[0];
-    if (w && w.d < 4) rand = { w: w.e, capat: Math.hypot(p.x - w.e.x1, p.y - w.e.y1) < Math.hypot(p.x - w.e.x2, p.y - w.e.y2) ? 0 : 1 };
+    const laturi = b.rooms.flatMap(r => [['st', r.x1, r.y1, r.x1, r.y2], ['dr', r.x2, r.y1, r.x2, r.y2], ['jos', r.x1, r.y1, r.x2, r.y1], ['sus', r.x1, r.y2, r.x2, r.y2]].map(([s, x1, y1, x2, y2]) => ({ s, r, x1, y1, x2, y2 })));
+    for (const w of b.libere) { const h = w.grosime / 2; if (Math.abs(w.x1 - w.x2) < 0.02) { const s = p.x < w.x1 ? 'st' : 'dr', x = w.x1 + (s === 'st' ? -h : h); laturi.push({ s, x1: x, x2: x, y1: Math.min(w.y1, w.y2) + 0.15, y2: Math.max(w.y1, w.y2) - 0.15 }); } else if (Math.abs(w.y1 - w.y2) < 0.02) { const s = p.y < w.y1 ? 'jos' : 'sus', y = w.y1 + (s === 'jos' ? -h : h); laturi.push({ s, y1: y, y2: y, x1: Math.min(w.x1, w.x2) + 0.15, x2: Math.max(w.x1, w.x2) - 0.15 }); } }
+    const w = laturi.map(e => ({ e, d: G.distanta(p, e) })).sort((a, c) => a.d - c.d)[0];
+    if (w && w.d < 4) rand = { ...w.e, capat: Math.hypot(p.x - w.e.x1, p.y - w.e.y1) < Math.hypot(p.x - w.e.x2, p.y - w.e.y2) ? 0 : 1 };
     else Object.assign(camera, { x: G.r4(Math.round(p.x * 2) / 2 - 2), y: G.r4(Math.round(p.y * 2) / 2 - 1.5) });
   }
   const lipeste = () => {
-    if (!rand) return; const { w, capat } = rand, oriz = Math.abs(w.y1 - w.y2) < 0.02, a = capat ? { x: w.x2, y: w.y2 } : { x: w.x1, y: w.y1 }, b = capat ? { x: w.x1, y: w.y1 } : { x: w.x2, y: w.y2 };
-    camera.x = a.x; camera.y = a.y; camera.sx = oriz ? Math.sign(b.x - a.x) : Math.sign(p.x - a.x) || 1; camera.sy = oriz ? Math.sign(p.y - a.y) || 1 : Math.sign(b.y - a.y);
+    if (!rand) return; const { s, capat, r } = rand, g = r ? C.grosIntre({ balcon: balcon() }, r) : 0, k = capat ? -1 : 1, x = capat ? rand.x2 : rand.x1, y = capat ? rand.y2 : rand.y1;
+    Object.assign(camera, s === 'st' ? { x: rand.x1 - g, sx: -1, y, sy: k } : s === 'dr' ? { x: rand.x1 + g, sx: 1, y, sy: k } : s === 'jos' ? { y: rand.y1 - g, sy: -1, x, sx: k } : { y: rand.y1 + g, sy: 1, x, sx: k });
   };
-  if (rand) { lipeste(); const L = G.lungime(rand.w) - G.scadereCapete(rand.w, l); if (Math.abs(rand.w.y1 - rand.w.y2) < 0.02) camera.L = L; else camera.l = L; }
-  const vezi = () => { const t = JSON.parse(JSON.stringify(l)), n = t.length; G.adaugaCamera(t, camera); ghid = { elemente: t.slice(n) }; tineInVedere(ghid.elemente); arata(); };
-  const camp = (t, k, plus = {}) => campNumar(t, camera[k], x => { camera[k] = x; vezi(); }, { live: true, min: k === 'grosime' ? 0.05 : 0.3, ...plus });
+  if (rand) { lipeste(); if (rand.s === 'st' || rand.s === 'dr') camera.l = Math.max(0.5, G.lungime(rand)); else camera.L = Math.max(0.5, G.lungime(rand)); }
+  /** Schița cu camera nouă în ea; null dacă ar sta peste alta. */
+  const cuCamera = () => {
+    lipeste(); const k = camera, X = k.x + k.sx * k.L, Y = k.y + k.sy * k.l, r = { x1: Math.min(k.x, X), x2: Math.max(k.x, X), y1: Math.min(k.y, Y), y2: Math.max(k.y, Y), ...(k.inaltime ? { inaltime: k.inaltime } : {}), ...(balcon() ? { balcon: true } : {}) };
+    for (const q of ['x1', 'x2', 'y1', 'y2']) r[q] = G.r4(r[q]);
+    const incerc = [r]; const m = C.asaza(r, b.rooms, 0.25, b.libere); if (rand && !r.balcon) incerc.push(m.r); else incerc.unshift(m.r);
+    for (const q of incerc) { if (b.rooms.some(z => C.sePeste(z, q))) continue; const n = [...b.rooms, q], e = C.construieste(b, n); if (!C.curat(n, e)) continue; if (k.nume) e.push({ id: G.idNou(), tip: 'text', text: k.nume, x1: G.r4((q.x1 + q.x2) / 2), y1: G.r4((q.y1 + q.y2) / 2), inaltimeText: 2.5 }); return { r: q, e }; }
+    return { r, e: null };
+  };
+  const vezi = () => { const { r, e } = cuCamera(), w = (x1, y1, x2, y2) => ({ tip: 'perete', grosime: 0.1, x1, y1, x2, y2 }), contur = [w(r.x1, r.y1, r.x2, r.y1), w(r.x2, r.y1, r.x2, r.y2), w(r.x2, r.y2, r.x1, r.y2), w(r.x1, r.y2, r.x1, r.y1)]; ghid = { ...(e ? { lista: e } : { elemente: contur }), camera: { r } }; tineInVedere(contur); arata(); };
+  const camp = (t, k, plus = {}) => campNumar(t, camera[k], x => { camera[k] = x; vezi(); }, { live: true, min: 0.3, ...plus });
   const chips = h('div', { class: 'alege sir' }, CAMERE.map(n => h('button', { 'aria-pressed': 'false', onclick: ev => { camera.nume = camera.nume === n ? '' : n; chips.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.textContent === camera.nume))); vezi(); } }, n)));
   foaie([
-    h('div', { class: 'cap' }, h('b', {}, 'Cameră'), rand && h('button', { onclick: () => { rand.capat = 1 - rand.capat; lipeste(); vezi(); } }, 'Celălalt colț'), h('button', { 'aria-label': 'Renunță', onclick: () => { inchideFoaia(); lasaUnealta(); } }, '✕')),
-    h('div', { class: 'campuri' }, camp('Lungime ↔ interior (m)', 'L'), camp('Lățime ↕ interior (m)', 'l'), camp('Grosime perete (m)', 'grosime'), campNumar('Înălțime (m)', f.niveluri[niv].inaltimeCamere, x => camera.inaltime = Math.abs(x - f.niveluri[niv].inaltimeCamere) > 0.001 ? x : 0, { live: true, min: 1 })), chips,
-    h('button', { class: 'mare', onclick: () => { const k = camera; ghid = null; inchideFoaia(); lasaUnealta(); schimba(() => G.adaugaCamera(elem(), k), true); if (elem().filter(e => e.tip === 'perete').length <= 4) incadreaza(); } }, 'Adaugă camera')
+    h('div', { class: 'cap' }, h('b', {}, 'Cameră'), rand && h('button', { onclick: () => { rand.capat = 1 - rand.capat; vezi(); } }, 'Celălalt colț'), h('button', { 'aria-label': 'Renunță', onclick: () => { inchideFoaia(); lasaUnealta(); } }, '✕')),
+    h('div', { class: 'campuri trei' }, camp('Lungime ↔ (m)', 'L'), camp('Lățime ↕ (m)', 'l'), campNumar('Înălțime (m)', f.niveluri[niv].inaltimeCamere, x => camera.inaltime = Math.abs(x - f.niveluri[niv].inaltimeCamere) > 0.001 ? x : 0, { live: true, min: 1 })), chips,
+    h('button', { class: 'mare', onclick: () => {
+      const { e } = cuCamera(); if (!e) return spune('Aici nu încape: ar sta peste altă cameră.'); ghid = null; inchideFoaia(); lasaUnealta(); schimba(() => inlocuieste(e), true);
+      if (!b.rooms.length) incadreaza(); else if (b.rooms.length === 1) spune('Ca să muți o cameră, atinge-o de două ori.', 5000);
+    } }, 'Adaugă camera')
   ], { props: true, inchis: () => { ghid = null; if (unealta === 'camera') lasaUnealta(); } });
   $('indiciu').hidden = true; vezi();
 }
@@ -309,7 +426,7 @@ function foaie(continut, o = {}) {
 }
 function inchideFoaia() { $('foaie').hidden = true; if (mutat && v.ox === mutat.la.ox && v.oy === mutat.la.oy && v.s === mutat.la.s) { Object.assign(v, mutat.din); arata(); } mutat = null; $('umbra').hidden = true; const g = laInchidere; laInchidere = null; g?.(); }
 $('umbra').onclick = () => inchideFoaia();
-function selecteaza(e) { sel = e?.id || null; if (e) { arataProprietati(); tineInVedere([e]); } else inchideFoaia(); arata(); }
+function selecteaza(e) { cam = null; sel = e?.id || null; if (e) { arataProprietati(); tineInVedere([e]); } else inchideFoaia(); arata(); }
 /** Planul se mută cât să nu stea elementul sub foaia de proprietăți. */
 let mutat = null;
 function tineInVedere(l) {
@@ -326,13 +443,13 @@ function muta(l) {
 const NUME = { perete: 'Perete', fereastra: 'Geam', usa: 'Ușă', conducta: 'Conductă', gard: 'Gard / limită', cota: 'Cotă', text: 'Text', punct_traseu: 'Conducta trece pe aici', PRM: 'PRM', PM: 'PM', Contor: 'Contor', CT: 'Centrală', MG: 'Aragaz', Conv: 'Convector', Arz: 'Arzător', IP: 'Intră în pământ', EP: 'Iese din pământ', Coloana: 'Coloană', Niv: 'Urcare la etaj' };
 function alege(optiuni, curent, pune) { return h('div', { class: 'alege' }, optiuni.map(([k, t]) => h('button', { 'aria-pressed': String(k === curent), onclick: () => pune(k) }, t))); }
 function arataProprietati() {
-  const e = ales(); if (!e) return inchideFoaia(); const l = elem(), camp = (t, val, pune, o) => campNumar(t, val, x => { schimba(() => pune(x), e.tip === 'perete' || G.eGol(e)); arataProprietati(); }, o);
+  const e = ales(); if (!e) return cam ? undefined : inchideFoaia(); const l = elem(), camp = (t, val, pune, o) => campNumar(t, val, x => { schimba(() => pune(x), e.tip === 'perete' || G.eGol(e)); arataProprietati(); }, o);
   const cap = h('div', { class: 'cap' }, h('b', {}, e.text === G.INTRARE ? 'Intrare în imobil' : NUME[e.simbol || e.tip] || e.tip),
     h('button', { class: 'rosu', 'aria-label': 'Șterge', onclick: sterge }, 'Șterge'), h('button', { 'aria-label': 'Închide', onclick: () => selecteaza(null) }, '✕'));
   const p = [cap], cm = h('div', { class: 'campuri' }); p.push(cm);
   if (e.tip === 'perete') {
-    const s = G.scadereCapete(e, l);
-    cm.append(camp('Lungime la interior (m)', G.lungime(e) - s, x => G.schimbaLungimea(l, e, x + s), { min: 0.2 }), camp('Lățime (m)', e.grosime, x => { e.grosime = x; for (const g of l) if (G.eGol(g) && G.pereteleGolului(g, l) === e) g.grosime = x; }, { min: 0.05 }),
+    const s = G.lungime(e) - C.lungimeInterioara(C.pregateste(l), e, l);
+    cm.append(camp('Lungime la interior (m)', G.lungime(e) - s, x => lungimePerete(e, x + s, x - (G.lungime(e) - s)), { min: 0.2 }), camp('Lățime (m)', e.grosime, x => { if (grosimePeretelui(e, x)) return; e.grosime = x; for (const g of l) if (G.eGol(g) && G.pereteleGolului(g, l) === e) g.grosime = x; }, { min: 0.05 }),
       camp('Înălțime (m)', e.inaltime || f.niveluri[niv].inaltimeCamere, x => { if (Math.abs(x - f.niveluri[niv].inaltimeCamere) < 0.001) delete e.inaltime; else e.inaltime = x; }, { min: 0.5 }));
     if (s) p.push(h('p', { class: 'nota' }, `În ax: ${nr(G.lungime(e))} m`));
   } else if (G.eGol(e)) {
@@ -346,7 +463,7 @@ function arataProprietati() {
     p.push(alege([[false, 'Aerian (oțel)'], [true, 'Îngropat (PE)']], !!st?.ingropat, k => { schimba(() => G.schimbaTip(l, e, k)); if (!ales()) { const m = { x: (e.x1 + e.x2) / 2, y: (e.y1 + e.y2) / 2 }; sel = elem().filter(G.eConducta).sort((a, b) => G.distanta(m, a) - G.distanta(m, b))[0]?.id; } arataProprietati(); }));
   } else if (e.tip === 'gard') { cm.append(camp('Lungime (m)', G.lungime(e), x => G.schimbaLungimea(l, e, x), { min: 0.2 }), campText('Ce e aici', e, 'text', 'ex. stradă, vecin')); }
   else if (e.tip === 'cota') cm.append(camp('Lungime (m)', G.lungime(e), x => G.schimbaLungimea(l, e, x), { min: 0.05 }));
-  else if (e.tip === 'text') { cm.append(campText('Text', e, 'text')); p.push(h('div', { class: 'alege' }, CAMERE.map(n => h('button', { 'aria-pressed': String(n === e.text), onclick: () => { schimba(() => e.text = n); arataProprietati(); } }, n)))); }
+  else if (e.tip === 'text') { cm.append(campText('Text', e, 'text')); p.push(h('div', { class: 'alege' }, CAMERE.map(n => h('button', { 'aria-pressed': String(n === e.text), onclick: () => { schimba(() => schimbaNumele(e, n), true); arataProprietati(); } }, n)))); }
   else if (e.tip === 'simbol') {
     if (['PRM', 'PM', 'Contor'].includes(e.simbol)) { p.push(alege([['PRM', 'PRM'], ['PM', 'PM'], ['Contor', 'Contor fără cutie']], e.simbol, k => { schimba(() => e.simbol = k, true); arataProprietati(); }), alege(['G4', 'G6', 'G10', 'G16', 'G25'].map(x => [x, x]), e.marime || 'G4', k => { schimba(() => { e.marime = k; f.tipContor = k; }); arataProprietati(); })); }
     if (G.CONSUMATORI.includes(e.simbol)) cm.append(campNumar('Putere (kW)', e.putereKw || null, x => { schimba(() => { if (x) e.putereKw = x; else delete e.putereKw; }); }, { gol: true, z: 1 }), campText('Observație', e, 'nota', 'ex. marcă, model'));
@@ -356,7 +473,7 @@ function arataProprietati() {
   if (p.length === 1) p.push(h('p', { class: 'nota' }, 'Trage-l cu degetul ca să îl muți.'));
   foaie(p, { props: true });
 }
-function campText(t, e, k, exemplu = '') { return h('label', { class: 'camp' }, t, h('input', { value: e[k] || '', placeholder: exemplu, autocomplete: 'off', onchange: x => schimba(() => { const val = x.target.value.trim(); if (val) e[k] = val; else delete e[k]; if (e.tip === 'text' && !val) e.text = 'Text'; }) })); }
+function campText(t, e, k, exemplu = '') { return h('label', { class: 'camp' }, t, h('input', { value: e[k] || '', placeholder: exemplu, autocomplete: 'off', onchange: x => schimba(() => { const val = x.target.value.trim(); if (e.tip === 'text') return schimbaNumele(e, val || 'Text'); if (val) e[k] = val; else delete e[k]; }) })); }
 function sterge() {
   const e = ales(); if (!e) return; const l = elem();
   schimba(() => { const gol = e.tip === 'perete' ? l.filter(g => G.eGol(g) && G.pereteleGolului(g, l) === e) : []; const ramase = l.filter(x => x !== e && !gol.includes(x)); l.length = 0; l.push(...ramase); if (e.simbol === 'IP' || e.simbol === 'EP' || e.tip === 'conducta') { for (const x of l) if (e.tip === 'conducta') delete x.automat; G.aranjeazaConducte(l); } if (G.CONSUMATORI.includes(e.simbol) || G.SURSE.includes(e.simbol)) if (!sePoate() && deMana(l).length === 0) { const r = l.filter(x => !G.eConducta(x)); l.length = 0; l.push(...r); } }, e.tip !== 'conducta' && e.tip !== 'text' && e.tip !== 'gard' && e.tip !== 'cota');
@@ -380,7 +497,7 @@ function primeste({ nr: n, r }) {
   if (!asteapta || n !== asteapta.nr) return; const a = asteapta; asteapta = null; if (!f || f.id !== a.id) return;
   if (ver !== a.ver || prins?.vechi || niv !== a.niv) { if (niv === a.niv && sePoate()) ceasTraseu = setTimeout(cereTraseu, 300); return; }
   if (!r.reusit) { stareTraseu('Conducta nu s-a putut trasa', () => spune(r.mesaj, 7000)); spune(r.mesaj, 6000); return; }
-  f.niveluri[niv].elemente = r.elemente; ver++; salveaza(); if (sel && !$('foaie').contains(document.activeElement)) { if (ales()) arataProprietati(); else inchideFoaia(); } arata();
+  f.niveluri[niv].elemente = r.elemente; ver++; salveaza(); if (cam && $('foaie').hidden) arataCamera(); if (sel && !$('foaie').contains(document.activeElement)) { if (ales()) arataProprietati(); else inchideFoaia(); } arata();
   if (r.avertismente.length) stareTraseu('Verifică traseul', () => { $('stare').hidden = true; spune(r.avertismente.join(' '), 9000); }); else $('stare').hidden = true;
 }
 
@@ -388,9 +505,9 @@ function primeste({ nr: n, r }) {
 $('nivel').onclick = () => {
   const n = f.niveluri[niv], redeschide = () => $('nivel').onclick();
   foaie([h('div', { class: 'cap' }, h('b', {}, 'Niveluri'), h('button', { 'aria-label': 'Închide', onclick: () => inchideFoaia() }, '✕')),
-    alege(f.niveluri.map((x, i) => [i, x.nume]), niv, i => { niv = i; sel = null; $('stare').hidden = true; inchideFoaia(); incadreaza(); }),
+    alege(f.niveluri.map((x, i) => [i, x.nume]), niv, i => { niv = i; sel = cam = null; $('stare').hidden = true; inchideFoaia(); incadreaza(); }),
     h('div', { class: 'campuri' }, campNumar(`Înălțimea camerelor, ${n.nume.toLowerCase()} (m)`, n.inaltimeCamere, x => schimba(() => n.inaltimeCamere = x), { min: 1 })),
-    h('div', { class: 'rand' }, h('button', { class: 'simplu', onclick: () => { schimba(() => { const s = f.niveluri.at(-1); f.niveluri.push({ nume: 'Etaj ' + f.niveluri.length, cota: Math.round((s.cota + s.inaltimeCamere + 0.3) * 100) / 100, inaltimeCamere: s.inaltimeCamere, elemente: s.elemente.filter(e => e.tip === 'perete' || e.tip === 'fereastra' || e.simbol === 'Niv').map(e => ({ ...e, id: G.idNou() })) }); niv = f.niveluri.length - 1; }); inchideFoaia(); incadreaza(); spune('Etajul pornește cu pereții nivelului de dedesubt. Șterge ce nu se potrivește.'); } }, 'Adaugă etaj'),
+    h('div', { class: 'rand' }, h('button', { class: 'simplu', onclick: () => { schimba(() => { const s = f.niveluri.at(-1); f.niveluri.push({ nume: 'Etaj ' + f.niveluri.length, cota: Math.round((s.cota + s.inaltimeCamere + 0.3) * 100) / 100, inaltimeCamere: s.inaltimeCamere, elemente: s.elemente.filter(e => e.tip === 'perete' || e.tip === 'fereastra' || e.simbol === 'Niv' || (e.tip === 'text' && C.eBalcon(e.text))).map(e => ({ ...e, id: G.idNou() })) }); niv = f.niveluri.length - 1; }); inchideFoaia(); incadreaza(); spune('Etajul pornește cu pereții nivelului de dedesubt. Șterge ce nu se potrivește.'); } }, 'Adaugă etaj'),
       f.niveluri.length > 1 && niv === f.niveluri.length - 1 && h('button', { class: 'simplu rosu', onclick: () => { schimba(() => { f.niveluri.pop(); niv--; }); inchideFoaia(); incadreaza(); } }, 'Șterge ' + n.nume.toLowerCase()))]);
 };
 
@@ -456,7 +573,7 @@ function ceLipseste() {
 }
 $('trimite').onclick = async () => {
   if (asteapta) { spune('Aștept să se termine traseul conductei.'); return; }
-  lasaUnealta(); sel = null; await salveazaAcum(); const lipsa = ceLipseste();
+  lasaUnealta(); sel = cam = null; await salveazaAcum(); const lipsa = ceLipseste();
   const buton = h('button', { class: 'mare', disabled: true }, 'Pregătesc fișa…'), jos = h('button', { class: 'simplu', disabled: true }, 'Salvează în telefon');
   const previz = h('img', { class: 'poza', alt: 'Prima pagină a fișei' });
   foaie([h('div', { class: 'cap' }, h('b', {}, 'Trimite fișa'), h('button', { 'aria-label': 'Închide', onclick: () => inchideFoaia() }, '✕')), previz,
@@ -503,4 +620,4 @@ if ('serviceWorker' in navigator && isSecureContext) navigator.serviceWorker.reg
 fetch('versiune.json').then(r => r.json()).then(x => $('versiune').textContent = x.versiune).catch(() => {});
 arataLista().then(() => porneste()).catch(e => spune('Telefonul nu lasă aplicația să salveze: ' + e.message, 10000));
 // Pentru probele automate: ce e pe plan și cum se vede.
-if (location.hostname === 'localhost') window.__teren = () => f && { v, e: elem(), r: c.getBoundingClientRect().toJSON() };
+if (location.hostname === 'localhost') window.__teren = () => f && { v, e: elem(), cam: cam && cameraAleasa(), r: c.getBoundingClientRect().toJSON() };

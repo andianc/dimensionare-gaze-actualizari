@@ -58,19 +58,6 @@ export function adaugaPerete(elemente, nou) {
   return noi;
 }
 
-/** Cameră dreptunghiulară: colțul (în ax), semnele direcției și dimensiunile interioare. Întoarce eticheta camerei. */
-export function adaugaCamera(elemente, c) {
-  const { x, y, sx, sy, L, l, grosime, inaltime, nume } = c;
-  // Peretele care există deja își păstrează grosimea: cota interioară se măsoară de la fața lui.
-  const gros = (orizontal, la) => elemente.filter(e => e.tip === 'perete' && (orizontal ? Math.abs(e.y1 - e.y2) < 0.02 && Math.abs(e.y1 - la) < 0.03 : Math.abs(e.x1 - e.x2) < 0.02 && Math.abs(e.x1 - la) < 0.03)).map(e => e.grosime)[0] ?? grosime;
-  const X = r4(x + sx * (L + gros(false, x) / 2 + grosime / 2)), Y = r4(y + sy * (l + gros(true, y) / 2 + grosime / 2));
-  const p = (x1, y1, x2, y2) => adaugaPerete(elemente, { tip: 'perete', x1, y1, x2, y2, grosime, ...(inaltime ? { inaltime } : {}) });
-  p(x, y, X, y); p(X, y, X, Y); p(X, Y, x, Y); p(x, Y, x, y);
-  const t = { id: idNou(), tip: 'text', text: nume || '', x1: r4((x + X) / 2), y1: r4((y + Y) / 2), inaltimeText: 2.5 };
-  if (nume) elemente.push(t);
-  return { X, Y };
-}
-
 /** Lungimea la interior: din ax se scad jumătățile pereților care îl întâlnesc la capete. */
 export function scadereCapete(w, elemente) {
   return capete(w).reduce((s, q) => {
