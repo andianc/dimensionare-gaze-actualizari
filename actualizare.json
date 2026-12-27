@@ -1,6 +1,6 @@
 {
- "versiune": "1.39.0",
- "pachet": "DimensionareGaze_1.39.0.zip",
- "sha256": "7b02edba3c3147fd08b62e7d3ace46ad85535b4216e09908bcecef745d11e419",
- "note": "Interfață nouă: starea fiecărui pas, ce mai lipsește și cum se rezolvă, ajutor pe pas (F1), neconformele primele, căutarea comenzilor cu Ctrl+K, panouri care se strâng la scalare 150%."
+ "versiune": "1.39.1",
+ "pachet": "DimensionareGaze_1.39.1.zip",
+ "sha256": "05300835b020bdf806bfabdf4b4e76552a7293409a85370ebb30a3e5894b1aaf",
+ "note": "Corecturi după proba pe Windows: textele casei și ale blocului, priza de aer Ø 100 mm, Ordinul ANRE 156/2020, paginile proiectului, avertizări la instalatorul 2 și la prețuri lipsă, fereastra Legislație, semnele GV/PA, detector, centrală și aragaz pe G2."
 }
