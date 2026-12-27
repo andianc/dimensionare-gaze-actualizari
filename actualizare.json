@@ -1,6 +1,6 @@
 {
- "versiune": "1.36.0",
- "pachet": "DimensionareGaze_1.36.0.zip",
- "sha256": "f86f7b0272defaa0d2c057a90a904d8bd685c641104ab3b36db7bca24e088827",
- "note": "Aplicația de teren: butonul «De pe teren» face un proiect nou din fișa trimisă de pe telefon (plan G2, conductă, aparate, harta G1, poze). Înălțime pe fiecare perete, gard pe G2."
+ "versiune": "1.37.0",
+ "pachet": "DimensionareGaze_1.37.0.zip",
+ "sha256": "557618a67256cc7a97e29a227f350e32c834269bf05479bae81189d6797d1045",
+ "note": "Camere, balcon și gard pe planul G2, ca în aplicația de teren: camera se mută întreagă și se lipește de vecină, pereții au singuri 30 sau 10 cm, iar conducta trasată de program se reface singură. Traseul automat nu mai pierde bucăți de conductă."
 }
