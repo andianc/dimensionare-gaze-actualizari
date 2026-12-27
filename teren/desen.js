@@ -1,6 +1,6 @@
 // Desenul schiței pe canvas; simbolurile au forma și mărimea celor de pe planșa G2 la 1:100.
-import { lungime, unitar, axe, eGol, parcurge, distanta, INTRARE } from './geom.js';
-import { prelungire, pregateste, lungimeInterioara } from './camere.js';
+import { lungime, unitar, axe, eGol, evacuarea, parcurge, distanta, INTRARE } from './geom.js';
+import { prelungire, pregateste, lungimeInterioara, evacuareInCamera } from './camere.js';
 export const nr = (v, z = 2) => v.toFixed(z).replace('.', ',');
 const NEGRU = '#14191d', ROSU = '#d9231c', ALBASTRU = '#1c62c4';
 
@@ -81,8 +81,10 @@ export function deseneaza(ctx, v, elemente, o = {}) {
   }
   ctx.lineCap = 'butt';
 
+  // Evacuarea centralei urmează grosimea peretelui; spre altă cameră nu se desenează (ca în program).
+  const cos = e => { const c = evacuarea(e, elemente); return !c ? 0.45 : evacuareInCamera(e, elemente) ? 0 : c.lungime; };
   for (const e of elemente) {
-    if (e.tip === 'simbol') simbol(ctx, X, Y, S, f, e, eSel(e), text);
+    if (e.tip === 'simbol') simbol(ctx, X, Y, S, f, e, eSel(e), text, e.simbol === 'CT' ? cos(e) : 0);
     if (e.tip === 'punct_traseu') {
       const intrare = e.text === INTRARE; ctx.beginPath(); ctx.arc(X(e.x1), Y(e.y1), Math.max(7 * f, 0.13 * S), 0, 7); ctx.fillStyle = eSel(e) ? '#ffc917' : '#fff'; ctx.fill(); ctx.strokeStyle = ROSU; ctx.lineWidth = 2 * f; ctx.stroke();
       ctx.beginPath(); ctx.arc(X(e.x1), Y(e.y1), Math.max(2.5 * f, 0.045 * S), 0, 7); ctx.fillStyle = ROSU; ctx.fill();
@@ -114,7 +116,7 @@ function locLiber(w, elemente) {
   for (const e of elemente) {
     const t = p => (p.x - w.x1) * u.x + (p.y - w.y1) * u.y;
     if (eGol(e) && distanta({ x: (e.x1 + e.x2) / 2, y: (e.y1 + e.y2) / 2 }, w) < w.grosime / 2) ocupat.push([t({ x: e.x1, y: e.y1 }), t({ x: e.x2, y: e.y2 })].sort((a, b) => a - b));
-    else if (e.simbol === 'CT' || e.tip === 'punct_traseu') { const p = { x: e.x1, y: e.y1 }; if (distanta(p, w) < (e.simbol ? 0.75 : 0.1)) ocupat.push([t(p) - 0.15, t(p) + 0.15]); }
+    else if (e.simbol === 'CT' || e.tip === 'punct_traseu') { const p = { x: e.x1, y: e.y1 }; if (distanta(p, w) < (e.simbol ? 0.6 + w.grosime / 2 : 0.1)) ocupat.push([t(p) - 0.15, t(p) + 0.15]); }
     else if (e.tip === 'conducta') { const p = t({ x: e.x1, y: e.y1 }), q = t({ x: e.x2, y: e.y2 }), d = (x, y) => (x - w.x1) * -u.y + (y - w.y1) * u.x; if (Math.abs(p - q) < 0.02 && d(e.x1, e.y1) * d(e.x2, e.y2) < 0) ocupat.push([p - 0.08, p + 0.08]); }
   }
   let bun = [0, 0], de = 0; for (const [i, j] of [...ocupat.sort((a, b) => a[0] - b[0]), [L, L]].map(o => o.map(t => Math.max(0, Math.min(L, t))))) { if (i - de > bun[1] - bun[0] + 0.01) bun = [de, i]; de = Math.max(de, j); }
@@ -122,7 +124,7 @@ function locLiber(w, elemente) {
 }
 const unghiText = u => { let g = Math.atan2(u.y, u.x) * 180 / Math.PI; if (g > 90.1) g -= 180; if (g <= -89.9) g += 180; return g; };
 
-function simbol(ctx, X, Y, S, f, e, sel, text) {
+function simbol(ctx, X, Y, S, f, e, sel, text, cos) {
   const { u, n } = axe(e), P = (p, q) => ({ x: e.x1 + u.x * p + n.x * q, y: e.y1 + u.y * p + n.y * q });
   const poli = (pts, umplut, cul = NEGRU, g = 1.6) => { ctx.beginPath(); pts.forEach(([p, q], i) => { const r = P(p, q); i ? ctx.lineTo(X(r.x), Y(r.y)) : ctx.moveTo(X(r.x), Y(r.y)); }); ctx.closePath(); if (umplut) { ctx.fillStyle = umplut; ctx.fill(); } ctx.strokeStyle = cul; ctx.lineWidth = g * f; ctx.stroke(); };
   const drept = (p, q, jx, jy, umplut, g) => poli([[p - jx, q - jy], [p + jx, q - jy], [p + jx, q + jy], [p - jx, q + jy]], umplut, NEGRU, g);
@@ -131,7 +133,7 @@ function simbol(ctx, X, Y, S, f, e, sel, text) {
   const fond = sel ? '#ffe588' : '#fff', et = (t, p, q, m = 0.18) => { const c = P(p, q); text(t, c.x, c.y, m, NEGRU, 'center', 0, false); };
   switch (e.simbol) {
     case 'CT':
-      seg(-0.06, -0.17, -0.06, -0.62); seg(0.06, -0.17, 0.06, -0.62); cerc(0, -0.62, 0.06, '#fff');
+      if (cos) { poli([[-0.06, -0.17], [0.06, -0.17], [0.06, -0.17 - cos], [-0.06, -0.17 - cos]], '#fff'); cerc(0, -0.17 - cos, 0.06, '#fff'); }
       drept(0, 0, 0.22, 0.17, fond); et('CT', 0, 0); break;
     case 'MG':
       drept(0, 0, 0.3, 0.3, fond);
