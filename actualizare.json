@@ -1,6 +1,6 @@
 {
- "versiune": "1.38.1",
- "pachet": "DimensionareGaze_1.38.1.zip",
- "sha256": "eec1fa963399c8b9f92b49404e34fa0d05152f1d3c565fc5565029e11b95e805",
- "note": "Planul G2: buton pentru balamaua ușii (stânga / dreapta). Coșul centralei urmează grosimea peretelui, iar ușile, ferestrele, centrala și aragazul se așază după grosimea nouă."
+ "versiune": "1.38.3",
+ "pachet": "DimensionareGaze_1.38.3.zip",
+ "sha256": "ed7cda12260575c9e26a4583b94380e7c832414ced34661b3ee680e9b59803f4",
+ "note": "Planul G2: după tragerea unui perete, peretele comun dintre două camere rămâne unul singur, de 10 cm, pe toată lungimea. Partea care ajunge la exterior revine la 30 cm."
 }
