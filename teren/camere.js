@@ -1,6 +1,6 @@
 // Camerele: zonele închise de pereți. Mărimea lor interioară e cea măsurată pe teren, deci ea nu se schimbă când o cameră se mută
 // sau se lipește de alta; pereții se refac după camere: unul singur între două camere, cei exteriori spre afară.
-import { r4, idNou, lungime, eGol, eConducta, pereteleGolului, aseazaGol, distanta, scadereCapete, INTRARE } from './geom.js';
+import { r4, idNou, lungime, eGol, eConducta, pereteleGolului, aseazaGol, distanta, scadereCapete, INTRARE, evacuarea } from './geom.js';
 export const EXTERIOR = 0.3, INTERIOR = 0.1; // grosimile implicite cerute de Andrei
 /** Balconul e în afara imobilului: pereții lui sunt subțiri, iar cel dinspre cameră rămâne perete exterior. */
 export const eBalcon = t => /^\s*(balcon|loggia|logie)/i.test(t || '');
@@ -226,4 +226,9 @@ export const capatul = s => LATURI[s].capete[1];
 /** Pereții refăcuți lasă fiecare cameră întreagă (două camere atinse doar la colț și-ar intra una în alta cu pereții). */
 export function curat(rooms, elemente) {
   const g = camere(elemente); return rooms.every(r => g.some(q => q.dreptunghi && ['x1', 'y1', 'x2', 'y2'].every(k => Math.abs(q[k] - r[k]) < 0.01)));
+}
+/** Evacuarea centralei ar da în altă cameră (balconul e în afara imobilului). */
+export function evacuareInCamera(ct, elemente, zone = camere(elemente)) {
+  const p = evacuarea(ct, elemente)?.capat;
+  return !!p && zone.some(r => (r.celule || [[r.x1, r.y1, r.x2, r.y2]]).some(q => p.x > q[0] && p.x < q[2] && p.y > q[1] && p.y < q[3]) && !eBalcon(numele(r, elemente)?.text));
 }

@@ -148,16 +148,34 @@ export function roteste(el, grade, elemente) {
   el.unghi = ((el.unghi || 0) + grade + 360) % 360;
   delete el.spatiuSpate;
   if ((el.simbol !== 'CT' && el.simbol !== 'MG') || grade % 90) return;
+  const s = pereteInSpate(el, elemente, 4); if (s) puneCuSpatele(el, s.w, s.q, { x: el.x1, y: el.y1 });
+}
+/** Peretele din spatele aparatului (pe direcția −n), cu axul la cel mult tMax m: { w, q = punctul de pe ax, t = distanța până la ax }. */
+export function pereteInSpate(el, elemente, tMax) {
   const { n } = axe(el), p = { x: el.x1, y: el.y1 };
-  let cel = null, t0 = 4;
+  let cel = null, t0 = tMax;
   for (const w of elemente) {
     if (w.tip !== 'perete') continue;
     const u = unitar(w), nw = { x: -u.y, y: u.x }, c = n.x * nw.x + n.y * nw.y; if (Math.abs(c) < 0.9) continue;
     const t = ((p.x - w.x1) * nw.x + (p.y - w.y1) * nw.y) / c; if (t <= 0 || t > t0) continue;
     const q = { x: p.x - n.x * t, y: p.y - n.y * t }; if (distanta(q, w) > 0.05) continue;
-    t0 = t; cel = [w, q];
+    t0 = t; cel = { w, q, t };
   }
-  if (cel) puneCuSpatele(el, cel[0], cel[1], p);
+  return cel;
+}
+/** Evacuarea centralei: din spatele ei, prin tot peretele, până la 15 cm în afara lui (ca în program). null = nu e perete în spate. */
+export function evacuarea(ct, elemente) {
+  const s = pereteInSpate(ct, elemente, 1.8); if (!s) return null;
+  const { n } = axe(ct), g = s.w.grosime, lung = s.t + g / 2 + 0.15;
+  return { grosime: g, lungime: r4(lung - JUMATATE.CT[1]), capat: { x: ct.x1 - n.x * lung, y: ct.y1 - n.y * lung } };
+}
+/** Peretele și-a schimbat grosimea: aparatele lipite de el rămân la 20 cm de fața lui. */
+export function reaseaza(elemente) {
+  for (const e of elemente) if (e.spatiuSpate && (e.simbol === 'CT' || e.simbol === 'MG')) roteste(e, 0, elemente);
+}
+/** Balamaua trece la celălalt capăt; ușa se deschide mai departe în aceeași parte. */
+export function mutaBalama(usa) {
+  [usa.x1, usa.y1, usa.x2, usa.y2] = [usa.x2, usa.y2, usa.x1, usa.y1]; usa.inversat = !usa.inversat;
 }
 
 // ---- conductele: noduri, tronsoane, îngropat / aerian ----

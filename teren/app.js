@@ -266,10 +266,11 @@ function grosimePeretelui(e, x) {
   const n = comun ? C.impinge(b.rooms, q.i, q.s, (q.s === 'dr' || q.s === 'sus' ? 1 : -1) * (x - veche), true) : b.rooms; if (!comun) e.grosime = x;
   if (!n || !puneCamere(b, n)) { e.grosime = veche; spune('Nu încape: ar ajunge peste altă cameră.'); } return true;
 }
+const EVACUARE_IN_CAMERA = 'Evacuarea gazelor ar da în altă cameră. Pune centrala la un perete exterior.';
 /** Unde ajunge un simbol lăsat pe plan: aparatul la perete, semnul de pământ pe conductă, intrarea în axul peretelui. */
 function asaza(e) {
   const l = elem();
-  if (e.simbol === 'CT' || e.simbol === 'MG') { if (!G.lipesteDePerete(e, l)) delete e.spatiuSpate; }
+  if (e.simbol === 'CT' || e.simbol === 'MG') { if (!G.lipesteDePerete(e, l)) delete e.spatiuSpate; if (e.simbol === 'CT' && C.evacuareInCamera(e, l)) spune(EVACUARE_IN_CAMERA); }
   if (e.simbol === 'IP' || e.simbol === 'EP') { if (G.peConducta(e, l)) G.aranjeazaConducte(l); }
   if (e.tip === 'punct_traseu' && e.text === G.INTRARE) { const w = G.peretele({ x: e.x1, y: e.y1 }, l, 1.5); if (w) { const q = G.proiectie({ x: e.x1, y: e.y1 }, w); e.x1 = G.r4(q.x); e.y1 = G.r4(q.y); } }
 }
@@ -451,14 +452,14 @@ function arataProprietati() {
   const p = [cap], cm = h('div', { class: 'campuri' }); p.push(cm);
   if (e.tip === 'perete') {
     const s = G.lungime(e) - C.lungimeInterioara(C.pregateste(l), e, l);
-    cm.append(camp('Lungime la interior (m)', G.lungime(e) - s, x => lungimePerete(e, x + s, x - (G.lungime(e) - s)), { min: 0.2 }), camp('Lățime (m)', e.grosime, x => { if (grosimePeretelui(e, x)) return; e.grosime = x; for (const g of l) if (G.eGol(g) && G.pereteleGolului(g, l) === e) g.grosime = x; }, { min: 0.05 }),
+    cm.append(camp('Lungime la interior (m)', G.lungime(e) - s, x => lungimePerete(e, x + s, x - (G.lungime(e) - s)), { min: 0.2 }), camp('Lățime (m)', e.grosime, x => { if (!grosimePeretelui(e, x)) { e.grosime = x; for (const g of l) if (G.eGol(g) && G.pereteleGolului(g, l) === e) g.grosime = x; } G.reaseaza(elem()); }, { min: 0.05 }),
       camp('Înălțime (m)', e.inaltime || f.niveluri[niv].inaltimeCamere, x => { if (Math.abs(x - f.niveluri[niv].inaltimeCamere) < 0.001) delete e.inaltime; else e.inaltime = x; }, { min: 0.5 }));
     if (s) p.push(h('p', { class: 'nota' }, `În ax: ${nr(G.lungime(e))} m`));
   } else if (G.eGol(e)) {
     const w = G.pereteleGolului(e, l), mij = { x: (e.x1 + e.x2) / 2, y: (e.y1 + e.y2) / 2 };
     cm.append(camp('Lățime (m)', G.lungime(e), x => w && G.aseazaGol(e, w, mij, x), { min: 0.2 }), camp(e.tip === 'usa' ? 'Înălțime geam ușă (m)' : 'Înălțime (m)', e.inaltimeGol || 0, x => e.inaltimeGol = x));
     if (w) cm.append(camp('Până la colț (m)', Math.max(0, G.distantaColt(e, w, l)), x => G.puneDistantaColt(e, w, l, x)));
-    p.push(h('div', { class: 'rand' }, h('button', { class: 'simplu', onclick: () => { schimba(() => e.inversat = !e.inversat); } }, e.tip === 'usa' ? 'Se deschide invers' : 'Textul pe partea cealaltă'), e.tip === 'usa' && h('button', { class: 'simplu', onclick: () => { schimba(() => [e.x1, e.y1, e.x2, e.y2] = [e.x2, e.y2, e.x1, e.y1]); } }, 'Balama în stânga / dreapta')));
+    p.push(h('div', { class: 'rand' }, h('button', { class: 'simplu', onclick: () => { schimba(() => e.inversat = !e.inversat); } }, e.tip === 'usa' ? 'Se deschide invers' : 'Textul pe partea cealaltă'), e.tip === 'usa' && h('button', { class: 'simplu', onclick: () => { schimba(() => G.mutaBalama(e)); } }, 'Balama în stânga / dreapta')));
   } else if (e.tip === 'conducta') {
     const st = G.parcurge(l).get(e);
     cm.append(camp('Lungime (m)', G.lungime(e), x => { G.schimbaLungimea(l, e, x); G.aranjeazaConducte(l); }, { min: 0.05 }));
@@ -469,7 +470,8 @@ function arataProprietati() {
   else if (e.tip === 'simbol') {
     if (['PRM', 'PM', 'Contor'].includes(e.simbol)) { p.push(alege([['PRM', 'PRM'], ['PM', 'PM'], ['Contor', 'Contor fără cutie']], e.simbol, k => { schimba(() => e.simbol = k, true); arataProprietati(); }), alege(['G4', 'G6', 'G10', 'G16', 'G25'].map(x => [x, x]), e.marime || 'G4', k => { schimba(() => { e.marime = k; f.tipContor = k; }); arataProprietati(); })); }
     if (G.CONSUMATORI.includes(e.simbol)) cm.append(campNumar('Putere (kW)', e.putereKw || null, x => { schimba(() => { if (x) e.putereKw = x; else delete e.putereKw; }); }, { gol: true, z: 1 }), campText('Observație', e, 'nota', 'ex. marcă, model'));
-    if (!['Coloana', 'Niv', 'IP', 'EP'].includes(e.simbol)) p.push(h('div', { class: 'rand mic' }, [[90, '⟲ 90°'], [-90, '⟳ 90°'], [15, '⟲ 15°'], [-15, '⟳ 15°']].map(([g, t]) => h('button', { class: 'simplu', onclick: () => schimba(() => G.roteste(e, g, l), true) }, t))));
+    if (!['Coloana', 'Niv', 'IP', 'EP'].includes(e.simbol)) p.push(h('div', { class: 'rand mic' }, [[90, '⟲ 90°'], [-90, '⟳ 90°'], [15, '⟲ 15°'], [-15, '⟳ 15°']].map(([g, t]) => h('button', { class: 'simplu', onclick: () => { schimba(() => G.roteste(e, g, l), true); arataProprietati(); } }, t))));
+    if (e.simbol === 'CT') { const c = G.evacuarea(e, l); p.push(h('p', { class: 'nota' }, !c ? 'În spatele centralei nu e niciun perete: evacuarea gazelor nu are pe unde ieși.' : C.evacuareInCamera(e, l) ? EVACUARE_IN_CAMERA : `Evacuarea gazelor: ${nr(c.lungime)} m, prin peretele de ${Math.round(c.grosime * 100)} cm.`)); }
   }
   if (!cm.childElementCount) cm.remove();
   if (p.length === 1) p.push(h('p', { class: 'nota' }, 'Trage-l cu degetul ca să îl muți.'));
