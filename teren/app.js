@@ -4,6 +4,7 @@ import { deseneaza, nr } from './desen.js';
 import * as D from './date.js';
 import { construiestePdf } from './pdf.js';
 import { Harta } from './harta.js';
+import { paginaDeviz, preturi } from './deviz.js';
 
 const $ = id => document.getElementById(id);
 /** Element HTML: h('button', {class:'x', onclick}, 'text' sau alte elemente). Textele nu se citesc niciodată ca HTML. */
@@ -36,13 +37,14 @@ async function deschide(id) {
 $('noua').onclick = async () => { const x = D.fisaNoua(); await D.salveaza(x); navigator.storage?.persist?.(); deschide(x.id); };
 $('inapoi').onclick = async () => { await salveazaAcum(); arataLista(); };
 
-const PAGINI = { plan: 'Plan', date: 'Date', loc: 'Loc', poze: 'Poze' };
+const PAGINI = { plan: 'Plan', date: 'Date', loc: 'Loc', poze: 'Poze', deviz: 'Deviz' };
 $('fisa').querySelector('nav').replaceChildren(...Object.entries(PAGINI).map(([k, t]) => h('button', { role: 'tab', 'data-p': k, onclick: () => pagina(k) }, t)));
 function pagina(p) {
   inchideFoaia(); lasaUnealta(); sel = cam = null; $('titlu').textContent = numeFisa(f);
   for (const k in PAGINI) $(k).hidden = k !== p;
+  $('trimite').hidden = p === 'deviz'; // aici se trimite devizul: fișa, cu toate datele ei, nu trebuie să ajungă la client din greșeală
   document.querySelectorAll('nav button').forEach(b => b.setAttribute('aria-selected', b.dataset.p === p));
-  if (p === 'plan') { masoara(); arata(); } if (p === 'date') paginaDate(); if (p === 'loc') paginaLoc(); if (p === 'poze') paginaPoze();
+  if (p === 'plan') { masoara(); arata(); } if (p === 'date') paginaDate(); if (p === 'loc') paginaLoc(); if (p === 'poze') paginaPoze(); if (p === 'deviz') deviz();
 }
 
 // ------------------------- salvare, anulare -------------------------
@@ -482,7 +484,7 @@ function sterge() {
 
 // ------------------------- traseul automat -------------------------
 let lucrator = null, nrCerere = 0, ceasTraseu, asteapta = null;
-function porneste() { if (lucrator) return lucrator; lucrator = new Worker('lucrator.js', { type: 'module' }); lucrator.onmessage = ({ data }) => primeste(data); lucrator.onerror = () => { lucrator = null; if (asteapta) primeste({ nr: asteapta.nr, r: { reusit: false, mesaj: 'Calculul traseului nu a pornit pe acest telefon.' } }); }; lucrator.postMessage({ nr: 0 }); return lucrator; }
+function porneste() { if (lucrator) return lucrator; lucrator = new Worker('lucrator.js', { type: 'module' }); lucrator.onmessage = ({ data }) => { const da = cereri.get(data.nr); if (da) { cereri.delete(data.nr); da(data.r); } else primeste(data); }; lucrator.onerror = () => { lucrator = null; for (const da of cereri.values()) da({ reusit: false, mesaj: 'Calculul nu a pornit pe acest telefon.' }); cereri.clear(); if (asteapta) primeste({ nr: asteapta.nr, r: { reusit: false, mesaj: 'Calculul traseului nu a pornit pe acest telefon.' } }); }; lucrator.postMessage({ nr: 0 }); return lucrator; }
 const deMana = l => l.filter(e => G.eConducta(e) && !e.automat);
 const sePoate = () => { const l = elem(); return (l.some(e => G.SURSE.includes(e.simbol)) || (niv > 0 && l.some(e => e.simbol === 'Niv'))) && l.some(e => G.CONSUMATORI.includes(e.simbol) || (niv === 0 && e.simbol === 'Niv')); };
 function traseuAutomat() {
@@ -573,22 +575,31 @@ function ceLipseste() {
 }
 $('trimite').onclick = async () => {
   if (asteapta) { spune('Aștept să se termine traseul conductei.'); return; }
-  lasaUnealta(); sel = cam = null; await salveazaAcum(); const lipsa = ceLipseste();
-  const buton = h('button', { class: 'mare', disabled: true }, 'Pregătesc fișa…'), jos = h('button', { class: 'simplu', disabled: true }, 'Salvează în telefon');
-  const previz = h('img', { class: 'poza', alt: 'Prima pagină a fișei' });
-  foaie([h('div', { class: 'cap' }, h('b', {}, 'Trimite fișa'), h('button', { 'aria-label': 'Închide', onclick: () => inchideFoaia() }, '✕')), previz,
-    lipsa.length ? h('div', {}, h('div', { class: 'grup' }, 'Înainte să pleci, mai lipsesc:'), h('ul', { class: 'lipsa' }, lipsa.map(x => h('li', {}, x)))) : h('p', { class: 'nota' }, 'Fișa e completă.'), buton, h('div', { class: 'rand' }, jos)]);
+  lasaUnealta(); sel = cam = null; await salveazaAcum();
+  trimite({ titlu: 'Trimite fișa', ce: 'Fișa', previz: 'Prima pagină a fișei', nume: `Teren ${numeFisa(f)} ${D.ziua(new Date())}`, lipsa: ceLipseste(), gata: 'Fișa e completă.', pregateste: () => fisaPdf(f) });
+};
+/** Foaia de trimitere, aceeași pentru fișa de teren și pentru deviz. */
+async function trimite({ titlu, ce, previz: descriere, nume, lipsa, gata, pregateste }) {
+  const buton = h('button', { class: 'mare', disabled: true }, 'Pregătesc documentul…'), jos = h('button', { class: 'simplu', disabled: true }, 'Salvează în telefon');
+  const previz = h('img', { class: 'poza', alt: descriere });
+  foaie([h('div', { class: 'cap' }, h('b', {}, titlu), h('button', { 'aria-label': 'Închide', onclick: () => inchideFoaia() }, '✕')), previz,
+    lipsa.length ? h('div', {}, h('div', { class: 'grup' }, 'Înainte să pleci, mai lipsesc:'), h('ul', { class: 'lipsa' }, lipsa.map(x => h('li', {}, x)))) : h('p', { class: 'nota' }, gata), buton, h('div', { class: 'rand' }, jos)]);
   try {
     // PDF-ul se face înainte de apăsare: foaia de trimitere a telefonului se deschide doar imediat după atingere.
-    const { octeti, prima } = await fisaPdf(f); previz.src = prima;
-    const nume = `Teren ${numeFisa(f)} ${D.ziua(new Date())}`.normalize('NFD').replace(/[^\x20-\x7e]/g, '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').slice(0, 90) + '.pdf', fisier = new File([octeti], nume, { type: 'application/pdf' });
+    const { octeti, prima } = await pregateste(); previz.src = prima;
+    nume = nume.normalize('NFD').replace(/[^\x20-\x7e]/g, '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').slice(0, 90) + '.pdf'; const fisier = new File([octeti], nume, { type: 'application/pdf' });
     const marime = octeti.length > 1e6 ? nr(octeti.length / 1e6, 1) + ' MB' : Math.round(octeti.length / 1000) + ' KB', poate = !!navigator.canShare?.({ files: [fisier] });
     buton.disabled = false; buton.hidden = !poate; buton.textContent = `WhatsApp, email, alte aplicații (${marime})`; if (!poate) jos.className = 'mare';
-    buton.onclick = async () => { try { await navigator.share({ files: [fisier], title: nume }); } catch (e) { if (e.name !== 'AbortError') spune('Nu s-a putut trimite: ' + e.message + '. Salvează fișa și trimite-o din Fișiere.', 7000); } };
+    buton.onclick = async () => { try { await navigator.share({ files: [fisier], title: nume }); } catch (e) { if (e.name !== 'AbortError') spune('Nu s-a putut trimite: ' + e.message + '. Salvează documentul și trimite-l din Fișiere.', 7000); } };
     jos.disabled = false; jos.textContent = `Salvează în telefon (${marime})`;
     jos.onclick = async () => { const d = await window.claude?.use?.('downloads'); if (d) return d.save({ filename: nume, data: new Blob([octeti], { type: 'application/pdf' }) }).catch(() => {}); const a = h('a', { href: URL.createObjectURL(fisier), download: nume }); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); };
-  } catch (e) { buton.textContent = 'Fișa nu s-a putut pregăti'; spune(e.message, 8000); }
-};
+  } catch (e) { buton.textContent = `${ce} nu s-a putut pregăti`; spune(e.message, 8000); }
+}
+// ------------------------- devizul -------------------------
+const cereri = new Map();
+const cereDeviz = cerere => new Promise(da => { const n = 'd' + ++nrCerere; cereri.set(n, da); porneste().postMessage({ nr: n, cerere }); });
+function deviz() { paginaDeviz({ zona: $('deviz'), h, f, campNumar, alege, foaie, inchideFoaia, spune, salveaza, cere: cereDeviz, trimite, titlu: () => numeFisa(f) }); }
+
 export async function fisaPdf(f) {
   const L = 595, H = 842, k = 2.6, pagini = [], foi = [];
   const foaieNoua = () => { const q = document.createElement('canvas'); q.width = Math.round(L * k); q.height = Math.round(H * k); const x = q.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, q.width, q.height); x.scale(k, k); x.fillStyle = '#14191d'; x.textBaseline = 'alphabetic'; return [q, x]; };
@@ -611,7 +622,9 @@ export async function fisaPdf(f) {
     const s = Math.min((L - 72) / p.l, (H - 120) / p.h);
     pagini.push({ l: L, h: H, imagini: [{ date: new Uint8Array(await (await jpeg(q, 0.9)).arrayBuffer()), lpx: q.width, hpx: q.height, x: 0, y: 0, l: L, h: 64 }, { date: buf, lpx: p.l, hpx: p.h, x: (L - p.l * s) / 2, y: 72, l: p.l * s, h: p.h * s, poza: i + 1 }] });
   }
-  return { octeti: construiestePdf(pagini, JSON.stringify(D.inPgaz(f))), prima: foi[0].toDataURL('image/jpeg', 0.7) };
+  // Prețurile schimbate la deviz ajung și în oferta din program.
+  const proiect = D.inPgaz(f), p = preturi(f); if (Object.keys(p).length) proiect.proiect.preturiExecutie = p;
+  return { octeti: construiestePdf(pagini, JSON.stringify(proiect)), prima: foi[0].toDataURL('image/jpeg', 0.7) };
 }
 
 // ------------------------- pornirea -------------------------

@@ -40,12 +40,12 @@ export function inPgaz(f, { cuConducte = true } = {}) {
   const contor = f.niveluri.flatMap(n => n.elemente).find(e => ['PRM', 'PM', 'Contor'].includes(e.simbol));
   const p = {
     numarProiect: '', dataProiect: ziua(new Date()), numeClient: f.client.trim(), adresaInstalatie: f.adresa.trim(), numarAtr: f.nrAtr.trim(), dataAtr: '',
-    tipImobil: f.tipImobil, tipContor: contor?.marime || f.tipContor, numarApartamente: 1, aparate: [], incaperi: [], planImobil: plan
+    tipImobil: f.tipImobil, tipContor: contor?.marime || f.tipContor, numarApartamente: (f.deviz?.Fel ? f.deviz.Fel === 'bloc' : f.tipImobil === 'Bloc') && f.apartamente || 1, aparate: [], incaperi: [], planImobil: plan
   };
   if (f.harta) p.harta = { sursa: 'osm', centruLat: f.harta.lat, centruLon: f.harta.lon, zoom: 18, marcajLat: f.harta.lat, marcajLon: f.harta.lon, caleImagine: '', marcajX: -1, marcajY: -1 };
   const note = f.niveluri.flatMap(n => n.elemente.filter(e => e.nota).map(e => `${e.simbol || e.tip} (${n.nume}): ${e.nota}`));
   return {
-    versiune: 1, versiuneProgram: '1.36.0', puncte: [], tronsoane: [], proiect: p,
+    versiune: 1, versiuneProgram: '1.38.0', puncte: [], tronsoane: [], proiect: p,
     teren: {
       versiune: 1, creat: new Date(f.creat).toISOString(), telefon: f.telefon.trim(), observatii: f.observatii.trim(), note,
       precizieM: f.harta?.precizie ?? null, poze: f.poze.map((q, i) => ({ nr: i + 1, nota: q.nota || '', cand: new Date(q.cand).toISOString(), nivel: q.nivel ?? null, x: q.x ?? null, y: q.y ?? null }))
