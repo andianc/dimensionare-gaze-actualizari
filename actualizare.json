@@ -1,6 +1,6 @@
 {
- "versiune": "1.40.0",
- "pachet": "DimensionareGaze_1.40.0.zip",
- "sha256": "5462846a7bcdb255aafa85ccf190ffd43323cb1acb63c827fa274390c4ff9118",
- "note": "Dosarul definitiv la instalațiile de utilizare: procesul-verbal de verificare a calității lucrărilor și cel pentru proba de funcționare (C 56), procesul-verbal al probelor de presiune cu seria manometrului și, la blocuri, locul pentru procesele-verbale de faze determinante."
+ "versiune": "1.41.0",
+ "pachet": "DimensionareGaze_1.41.0.zip",
+ "sha256": "e3b0f3c7e9f9d1b52f42446d037387097f9809875dd8e07fa1cc7e92491e08b1",
+ "note": "Șabloane Word noi pentru proiectul instalației de utilizare, racorduri și extinderi, cu texte corectate; tabelele racordurilor și extinderilor au aceleași culori."
 }
