@@ -1,6 +1,6 @@
 {
- "versiune": "1.42.0",
- "pachet": "DimensionareGaze_1.42.0.zip",
- "sha256": "40ed7e67e2df7cfd54b433e4d541799ef08bc2a33d45a68ea7e812e67cf12b7d",
- "note": "Dosarul definitiv folosește formularele Delgaz Grid la racorduri și extinderi, când distribuitorul este Delgaz."
+ "versiune": "1.43.0",
+ "pachet": "DimensionareGaze_1.43.0.zip",
+ "sha256": "243b2f8854468b4a5f5e58d1325bed45de4375d3bdccf33c62c3ea8802293977",
+ "note": "Când un diametru ales de mână mărește alte tronsoane, programul avertizează pe izometrie. Izometria de la bloc este aceeași cu planșa G3."
 }
