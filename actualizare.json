@@ -1,6 +1,6 @@
 {
- "versiune": "1.46.0",
- "pachet": "DimensionareGaze_1.46.0.zip",
- "sha256": "34981a3b64fa91249156f19bb962b8730733f302566b8266a61efde99ca1bc46",
- "note": "Planul G2: contor pasant, cu mărimea (G4, G6...) aleasă din proprietăți, legat singur în instalație. Contoarele fără cutie primesc automat robinet înainte, iar conductele se leagă de intrarea și ieșirea lor. Instalația pleacă din PRM din punctul unde iese din cutie."
+ "versiune": "1.47.0",
+ "pachet": "DimensionareGaze_1.47.0.zip",
+ "sha256": "0a84d3a8d3eccf8a3ea1bb9be48e5c86a8bd3094e0216afa08820edd7d1dbfef",
+ "note": "Încăperile se verifică complet după NTPEE (volum, suprafață vitrată, priză de aer). Memoriul afirmă conformitatea numai când verificările au trecut; altfel partea scrisă și planșele au semnul CIORNĂ. Lungimea de calcul are o singură regulă: la proiectele vechi diametrele se pot schimba, iar programul vă avertizează."
 }
