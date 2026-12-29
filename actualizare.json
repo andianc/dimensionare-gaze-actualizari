@@ -1,6 +1,6 @@
 {
- "versiune": "1.47.2",
- "pachet": "DimensionareGaze_1.47.2.zip",
- "sha256": "8f08b4e64b244dad12f6ed1560d42a7d2d80721113070bb29311a902dc0765c0",
- "note": "Tabelele de la Verificări și Date proiect încap pe lățime, fără glisare stânga-dreapta. După orice glisare, tabelele și paginile se redesenează întregi, fără texte suprapuse."
+ "versiune": "1.47.3",
+ "pachet": "DimensionareGaze_1.47.3.zip",
+ "sha256": "1d5c3c1aab29bb629d72445deb7a94e11af5ceff778083eecfa91b1610c5c4a6",
+ "note": "Priza de aer din tabelul încăperilor se pune singură, cât cere debitul (NTPEE art. 135), din 10 în 10 mm. Un diametru scris de mână rămâne; celula golită revine la calcul."
 }
