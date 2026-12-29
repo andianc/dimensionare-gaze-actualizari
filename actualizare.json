@@ -1,6 +1,6 @@
 {
- "versiune": "1.45.0",
- "pachet": "DimensionareGaze_1.45.0.zip",
- "sha256": "ddc5a988eca23d17236aeeffe5847bc05dc9e4a04bf829f74af732ee17f98cb0",
- "note": "Setări: scanările autorizațiilor ANRE și ale legitimațiilor, oricâți instalatori pentru proiectare și execuție. Racorduri și extinderi: alt proiectant sau executant, scris direct în proiect. Extinderi: ATR-ul și soluția se importă în fereastra de branșament."
+ "versiune": "1.46.0",
+ "pachet": "DimensionareGaze_1.46.0.zip",
+ "sha256": "34981a3b64fa91249156f19bb962b8730733f302566b8266a61efde99ca1bc46",
+ "note": "Planul G2: contor pasant, cu mărimea (G4, G6...) aleasă din proprietăți, legat singur în instalație. Contoarele fără cutie primesc automat robinet înainte, iar conductele se leagă de intrarea și ieșirea lor. Instalația pleacă din PRM din punctul unde iese din cutie."
 }
