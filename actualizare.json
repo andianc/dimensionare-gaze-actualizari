@@ -1,6 +1,6 @@
 {
- "versiune": "1.48.2",
- "pachet": "DimensionareGaze_1.48.2.zip",
- "sha256": "60efa8c5ee92e32f880b99d3f431f4220ef3eb44e4101b20b7e1213f3f42a5eb",
- "note": "Izometria G3 se citește mai clar: textele stau lângă robinet, nod sau cotă, iar liniile lor au săgeată, pornesc de sub text și nu mai trec peste conductă și robinete."
+ "versiune": "1.48.3",
+ "pachet": "DimensionareGaze_1.48.3.zip",
+ "sha256": "448b9e157336dc0adedc9636755edde548fa58c462624e52d43212cfec528936",
+ "note": "Corectură: în Setări, etichetele lungi nu mai acoperă câmpurile"
 }
