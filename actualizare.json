@@ -1,6 +1,6 @@
 {
- "versiune": "1.47.1",
- "pachet": "DimensionareGaze_1.47.1.zip",
- "sha256": "47018b2bfddbdd93c6eec1108a22621bcff941f7fb367337e4181f8fddc996c6",
- "note": "Data proiectului este data primei salvări și nu se mai schimbă la salvările următoare; o dată scrisă de mână rămâne. În registru apare aceeași dată."
+ "versiune": "1.47.2",
+ "pachet": "DimensionareGaze_1.47.2.zip",
+ "sha256": "8f08b4e64b244dad12f6ed1560d42a7d2d80721113070bb29311a902dc0765c0",
+ "note": "Tabelele de la Verificări și Date proiect încap pe lățime, fără glisare stânga-dreapta. După orice glisare, tabelele și paginile se redesenează întregi, fără texte suprapuse."
 }
