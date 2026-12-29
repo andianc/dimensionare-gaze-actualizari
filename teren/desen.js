@@ -21,6 +21,7 @@ export function deseneaza(ctx, v, elemente, o = {}) {
   }
   const pereti = elemente.filter(e => e.tip === 'perete');
   if (o.camera) { const r = o.camera; ctx.fillStyle = '#fff1b8'; ctx.fillRect(X(r.x1), Y(r.y2), (r.x2 - r.x1) * S, (r.y2 - r.y1) * S); }
+  if (o.evid?.inchis) { ctx.beginPath(); o.evid.puncte.forEach((p, i) => i ? ctx.lineTo(X(p.x), Y(p.y)) : ctx.moveTo(X(p.x), Y(p.y))); ctx.closePath(); ctx.fillStyle = '#fff1b8'; ctx.fill(); }
   const capat = (w, q) => prelungire(w, q, pereti);
   const banda = (w, cul, plus) => { const u = unitar(w), i = capat(w, a(w)), j = capat(w, b(w)); linie({ x: w.x1 - u.x * i, y: w.y1 - u.y * i }, { x: w.x2 + u.x * j, y: w.y2 + u.y * j }, cul, Math.max(1.5, w.grosime * S + plus)); };
   const f = Math.max(1, v.dpr || 1);
@@ -73,6 +74,7 @@ export function deseneaza(ctx, v, elemente, o = {}) {
   }
 
   ctx.lineCap = 'round';
+  if (o.evid && !o.evid.inchis) for (let i = 0; i + 1 < o.evid.puncte.length; i += 2) linie(o.evid.puncte[i], o.evid.puncte[i + 1], '#ffc917', 13 * f);
   const stare = parcurge(elemente);
   for (const [c, s] of stare) {
     if (eSel(c)) linie(a(c), b(c), '#ffc917', 11 * f);
@@ -96,6 +98,7 @@ export function deseneaza(ctx, v, elemente, o = {}) {
   const cutii = [], suprapune = q => cutii.some(z => q[0] < z[2] && q[2] > z[0] && q[1] < z[3] && q[3] > z[1]);
   const cutiaTextului = (t, x, y, h) => { const l = t.t.length * h * 0.3, i = h * 0.5, v = Math.abs(Math.sin(t.unghi * Math.PI / 180)), o = Math.abs(Math.cos(t.unghi * Math.PI / 180)), dx = l * o + i * v, dy = l * v + i * o; return [X(x) - dx, Y(y) - dy, X(x) + dx, Y(y) + dy]; };
   for (const [c] of stare) cutii.push([Math.min(X(c.x1), X(c.x2)) - f, Math.min(Y(c.y1), Y(c.y2)) - f, Math.max(X(c.x1), X(c.x2)) + f, Math.max(Y(c.y1), Y(c.y2)) + f]);
+  for (const e of elemente) if (e.pasant) cutii.push([X(e.x1 - 0.22), Y(e.y1 + 0.22), X(e.x1 + 0.22), Y(e.y1 - 0.22)]);
   for (const t of [...etichete.filter(t => !t.alte), ...etichete.filter(t => t.alte)]) {
     const h = Math.max(o.textMinim ?? 10.5 * f, t.m * S); if (t.m * S < 5 * f && !o.textMinim) continue;
     if (t.alte) { const loc = [t, ...t.alte].find(q => !q || !suprapune(cutiaTextului(t, q.x, q.y, h))); if (loc === null) continue; if (loc) [t.x, t.y] = [loc.x, loc.y]; }
@@ -105,11 +108,17 @@ export function deseneaza(ctx, v, elemente, o = {}) {
     if (t.fond) { ctx.strokeStyle = 'rgba(255,255,255,.88)'; ctx.lineWidth = h * 0.35; ctx.lineJoin = 'round'; ctx.strokeText(t.t, 0, 0); }
     ctx.fillStyle = t.cul; ctx.fillText(t.t, 0, 0); ctx.restore();
   }
+  for (const p of o.probleme || []) {
+    const R = 12 * f, q = locSemn(p, v), x = X(q.x), y = Y(q.y); ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.fillStyle = p.grav ? ROSU : '#ffc917'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 * f; ctx.stroke();
+    ctx.fillStyle = p.grav ? '#fff' : NEGRU; ctx.font = `800 ${16 * f}px system-ui,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('!', x, y + f);
+  }
   for (const p of o.poze || []) if (p.x !== undefined) {
     const R = 11 * f; ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), R, 0, 7); ctx.fillStyle = ALBASTRU; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 2 * f; ctx.stroke();
     ctx.fillStyle = '#fff'; ctx.font = `700 ${12 * f}px system-ui,sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(p.nr, X(p.x), Y(p.y));
   }
 }
+/** Semnul unei probleme stă deasupra locului ei, ca să nu acopere numele camerei sau aparatul. */
+export const locSemn = (p, v) => ({ x: p.x, y: p.y + Math.max(0.42, 26 * (v.dpr || 1) / v.s) });
 /** Mijlocul celei mai lungi porțiuni de perete fără uși, geamuri, coș sau intrare, ca lungimea să nu stea peste ele. */
 function locLiber(w, elemente) {
   const u = unitar(w), L = lungime(w), ocupat = [];
@@ -141,7 +150,7 @@ function simbol(ctx, X, Y, S, f, e, sel, text, cos) {
       for (const k of [-.14, 0, .14]) cerc(k, 0.25, 0.022, NEGRU); break;
     case 'Conv': drept(0, 0, 0.3, 0.09, fond); { const c = P(0, 0.24); text('Conv', c.x, c.y, 0.18); } break;
     case 'Arz': cerc(0, 0, 0.18, fond, 1.6); et('Arz', 0, 0, 0.15); break;
-    case 'Contor': drept(0, 0, 0.15, 0.2, fond); drept(0, 0.07, 0.09, 0.05); et(e.marime || 'G4', 0, -0.1, 0.12); break;
+    case 'Contor': drept(0, 0, 0.15, 0.2, fond); drept(0, 0.07, 0.09, 0.05); et(e.marime || 'G4', 0, -0.1, 0.12); if (e.pasant) { const v = Math.abs(u.y) > 0.7; text('Pasant', e.x1 + (v ? 0.55 : 0), e.y1 + (v ? 0 : 0.36), 0.17); } break;
     case 'PRM': case 'PM': {
       // Punctul simbolului e ieșirea din cutie, pe latura din dreapta: de acolo pleacă instalația.
       const lat = e.simbol === 'PRM' ? 0.6 : 0.4, cx = -lat, cy = -0.22;

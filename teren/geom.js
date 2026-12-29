@@ -1,6 +1,9 @@
 // Geometria schiței de teren: elementele au aceleași câmpuri ca planul G2 din program (metri, y în sus, pereții în ax).
 export const CONSUMATORI = ['CT', 'MG', 'Conv', 'Arz'];
 export const SURSE = ['PRM', 'PM', 'Contor', 'Coloana'];
+/** Sursa gazului pe nivel; contorul pasant stă pe conductă, deci nu e sursă. */
+export const eSursa = e => SURSE.includes(e.simbol) && !e.pasant;
+export const eCutie = e => e.simbol === 'PRM' || e.simbol === 'PM';
 export const INTRARE = 'Intrare în imobil';
 export const eConducta = e => e.tip === 'conducta';
 export const eLinie = e => ['perete', 'gard', 'fereastra', 'usa', 'conducta', 'cota'].includes(e.tip);
@@ -126,7 +129,8 @@ const marginea = (w, elemente) => { const o = elemente.filter(e => e.tip === 'pe
 // ---- aparatele la perete: spatele (−n) la 20 cm de fața peretelui, ca în program (pe acolo trece conducta) ----
 export const JUMATATE = { CT: [0.22, 0.17], MG: [0.3, 0.3], Conv: [0.3, 0.09], Arz: [0.18, 0.18], Contor: [0.15, 0.2] };
 const SPATIU = 0.2;
-export const axe = e => { const a = (e.unghi || 0) * Math.PI / 180; return { u: { x: Math.cos(a), y: Math.sin(a) }, n: { x: -Math.sin(a), y: Math.cos(a) } }; };
+/** Axele simbolului; cutia întoarsă în oglindă (inversat) are ieșirea pe partea cealaltă. */
+export const axe = e => { const a = (e.unghi || 0) * Math.PI / 180, s = eCutie(e) && e.inversat ? -1 : 1; return { u: { x: s * Math.cos(a), y: s * Math.sin(a) }, n: { x: -Math.sin(a), y: Math.cos(a) } }; };
 export function lipesteDePerete(el, elemente, raza = 1.2) {
   if (el.simbol !== 'CT' && el.simbol !== 'MG') return false;
   const p = { x: el.x1, y: el.y1 }, w = elemente.filter(e => e.tip === 'perete').map(e => ({ e, d: distanta(p, e) - e.grosime / 2 })).sort((a, b) => a.d - b.d)[0];
@@ -213,7 +217,7 @@ export function parcurge(elemente) {
   const cond = elemente.filter(eConducta), stare = new Map(); if (!cond.length) return stare;
   const semn = new Map(elemente.filter(e => e.simbol === 'IP' || e.simbol === 'EP').map(e => [cheie(e = { x: e.x1, y: e.y1, s: e.simbol }), e.s]));
   const nr = s => [...semn.values()].filter(v => v === s).length;
-  const surse = elemente.filter(e => SURSE.includes(e.simbol));
+  const surse = elemente.filter(eSursa);
   let ramase = new Set(cond);
   while (ramase.size) {
     let start = null, d0 = 1e9;

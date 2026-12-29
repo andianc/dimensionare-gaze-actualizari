@@ -1,6 +1,6 @@
 {
- "versiune": "1.48.0",
- "pachet": "DimensionareGaze_1.48.0.zip",
- "sha256": "d15e647699e5cc61d941deaac042e0cbb3830cfbe508c9f626977ad3544fc5dc",
- "note": "Interfața mai simplă: problemele planului într-o singură listă, panoul din dreapta se strânge, planul pe tot ecranul (Ctrl+0), autorizațiile de execuție nu se mai cer firmei care doar proiectează, textele încap pe ecranele mărite."
+ "versiune": "1.48.1",
+ "pachet": "DimensionareGaze_1.48.1.zip",
+ "sha256": "11d21502d52da1ec578963fe405fb33b57e3c09578e7e911e96c200c0a0d9f7e",
+ "note": "Preia din aplicația de teren 1.4 contorul pasant cu mărimea lui, felul centralei (la bloc, fiecare la apartamentul ei), structura clădirii și geamurile."
 }
