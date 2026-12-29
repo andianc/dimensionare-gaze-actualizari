@@ -1,6 +1,6 @@
 import * as G from './geom.js';
 import * as C from './camere.js';
-import { deseneaza, nr } from './desen.js';
+import { deseneaza, locSemn, nr } from './desen.js';
 import * as D from './date.js';
 import { construiestePdf } from './pdf.js';
 import { Harta } from './harta.js';
@@ -16,6 +16,7 @@ function h(tip, at = {}, ...copii) {
 const numar = t => { const v = parseFloat(String(t).replace(',', '.')); return Number.isFinite(v) ? v : null; };
 let f = null, niv = 0, sel = null, unealta = null, inceput = null, ghid = null, lupa = null;
 let inapoi = [], inainte = [], ver = 0, ultimulPerete = null, camera = null;
+let probleme = null, verificat = '', ceasVerificare, evid = null; // problemele schiței (null = neverificată) și locul celei deschise
 let cam = null; // camera aleasă pentru mutare: un punct din mijlocul ei
 const elem = () => f.niveluri[niv].elemente;
 const ales = () => elem().find(e => e.id === sel) || null;
@@ -31,7 +32,7 @@ async function arataLista() {
 const numeFisa = x => x.client || x.adresa || 'Fișă fără nume';
 async function deschide(id) {
   f = await D.fisa(id); if (!f) return arataLista();
-  niv = 0; sel = cam = null; inapoi = []; inainte = [];
+  niv = 0; sel = cam = probleme = null; verificat = ''; inapoi = []; inainte = [];
   $('lista').hidden = true; $('fisa').hidden = false; pagina('plan'); incadreaza();
 }
 $('noua').onclick = async () => { const x = D.fisaNoua(); await D.salveaza(x); navigator.storage?.persist?.(); deschide(x.id); };
@@ -78,7 +79,7 @@ let cerut = false; const arata = () => { if (!cerut) { cerut = true; requestAnim
 function desen() {
   ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, c.width, c.height);
   const lista = ghid?.lista || (ghid?.elemente ? [...elem(), ...ghid.elemente] : elem()), aleasa = ghid?.camera || (cam && cameraAleasa());
-  deseneaza(ctx, v, lista, { grila: true, cote: true, selectat: sel, poze: pozeNivel(), camera: aleasa?.r, distante: aleasa?.d });
+  deseneaza(ctx, v, lista, { grila: true, cote: true, selectat: sel, poze: pozeNivel(), probleme: semne(), evid, camera: aleasa?.r, distante: aleasa?.d });
   const X = x => v.ox + x * v.s, Y = y => v.oy - y * v.s, d = v.dpr;
   if (ghid?.p) {
     ctx.strokeStyle = '#1c62c4'; ctx.lineWidth = d; ctx.setLineDash([5 * d, 5 * d]);
@@ -93,9 +94,44 @@ function desen() {
     ctx.save(); ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.fillStyle = '#fff'; ctx.fill(); ctx.clip(); ctx.drawImage(copie, cx - R, cy - R, 2 * R, 2 * R); ctx.restore();
     ctx.beginPath(); ctx.arc(cx, cy, R, 0, 7); ctx.strokeStyle = '#14191d'; ctx.lineWidth = 3 * d; ctx.stroke();
   }
+  verificaSchita(); const np = probleme?.length; $('probleme').hidden = !np || !!unealta; if (np) { $('probleme').textContent = np === 1 ? 'O problemă' : `${np} probleme`; $('probleme').classList.toggle('grav', probleme.some(p => p.grav)); }
   $('anuleaza').disabled = !inapoi.length; $('reface').disabled = !inainte.length;
   $('nivel').textContent = f.niveluri[niv].nume + (f.niveluri.length > 1 ? ' ▾' : '');
 }
+// ------------------------- verificarea schiței -------------------------
+/** După fiecare schimbare, când planul stă pe loc, schița se verifică cu regulile programului. */
+function verificaSchita() {
+  if (prins || asteapta) return; const cheie = [f.id, ver, f.structura, f.geamuri, f.tipImobil].join('|'); if (cheie === verificat) return;
+  verificat = cheie; clearTimeout(ceasVerificare);
+  if (!f.niveluri.some(n => n.elemente.some(e => G.CONSUMATORI.includes(e.simbol)))) { probleme = []; return; }
+  ceasVerificare = setTimeout(() => {
+    if (!f || verificat !== cheie) return; if (asteapta || prins) { verificat = ''; return; }
+    const nr = 'v' + ++nrCerere; cereri.set(nr, r => { if (!f || verificat !== cheie) return; probleme = r.reusit ? r.probleme : null; arata(); });
+    porneste().postMessage({ nr, proiect: JSON.stringify(D.inPgaz(f)) });
+  }, 500);
+}
+/** Un singur semn pe încăpere, roșu dacă măcar o problemă a ei e o greșeală. */
+function semne() {
+  const g = new Map(); for (const p of probleme || []) if (p.nivel === niv) { const k = p.inchis ? p.contur.join() : `${p.x};${p.y}`, s = g.get(k); if (s) { s.lista.push(p); s.grav ||= p.grav; } else g.set(k, { x: p.x, y: p.y, grav: p.grav, lista: [p] }); }
+  return [...g.values()];
+}
+const perechi = l => l.reduce((r, x, i) => (i % 2 ? r.at(-1).y = x : r.push({ x }), r), []);
+const semn = p => h('span', { class: 'semn' + (p.grav ? ' grav' : ''), 'aria-hidden': 'true' }, '!');
+function foaieProbleme(l = probleme || []) {
+  if (!l.length) return; const toate = l.length === probleme?.length;
+  foaie([h('div', { class: 'cap' }, h('b', {}, 'De rezolvat pe plan'), h('button', { 'aria-label': 'Închide', onclick: () => inchideFoaia() }, '✕')),
+    toate && h('p', { class: 'nota' }, 'După NTPEE, cu regulile programului. Atinge una ca să vezi locul ei.'),
+    h('ul', { class: 'probleme' }, l.map(p => h('li', {}, h('button', { onclick: () => arataProblema(p) }, semn(p), h('span', {}, (f.niveluri.length > 1 ? f.niveluri[p.nivel].nume + '. ' : '') + p.text)))))]);
+}
+function arataProblema(p) {
+  sel = cam = null; if (niv !== p.nivel) { inchideFoaia(); niv = p.nivel; $('stare').hidden = true; incadreaza(); }
+  foaie([h('div', { class: 'cap' }, h('b', {}, p.grav ? 'De rezolvat' : 'De verificat'), h('button', { 'aria-label': 'Închide', onclick: () => inchideFoaia() }, '✕')), h('p', {}, p.text),
+    probleme?.length > 1 && h('button', { class: 'simplu', style: 'width:100%', onclick: () => foaieProbleme() }, `Toate problemele (${probleme.length})`)], { props: true });
+  const puncte = perechi(p.contur); evid = puncte.length ? { puncte, inchis: p.inchis } : null;
+  const loc = (puncte.length ? puncte : [p]).map(q => ({ tip: 'text', x1: q.x, y1: q.y })); tineInVedere(loc); arata();
+}
+$('probleme').onclick = () => foaieProbleme();
+
 const pozeNivel = () => f.poze.map((p, i) => ({ ...p, nr: i + 1 })).filter(p => (p.nivel ?? 0) === niv);
 
 // ------------------------- degetele -------------------------
@@ -137,7 +173,7 @@ const ridica = e => {
   if (unealta) termina(p, a.mutat);
   else if (a.cam && a.mutat) lasaCamera(a);
   else if (a.el && a.mutat) lasa(a);
-  else if (!a.mutat) { const poza = pozeNivel().find(q => q.x !== undefined && Math.hypot(q.x - p.x, q.y - p.y) < raza(18)); if (poza && !sel) foaiePoza(poza.id); else atinge(p, e); }
+  else if (!a.mutat) { const poza = pozeNivel().find(q => q.x !== undefined && Math.hypot(q.x - p.x, q.y - p.y) < raza(18)); const s = !sel && !cam && semne().find(q => { const l = locSemn(q, v); return Math.hypot(l.x - p.x, l.y - p.y) < raza(20); }); if (s) s.lista.length > 1 ? foaieProbleme(s.lista) : arataProblema(s.lista[0]); else if (poza && !sel) foaiePoza(poza.id); else atinge(p, e); }
   arata();
 };
 c.addEventListener('pointerup', ridica); c.addEventListener('pointercancel', ridica);
@@ -272,6 +308,7 @@ function asaza(e) {
   const l = elem();
   if (e.simbol === 'CT' || e.simbol === 'MG') { if (!G.lipesteDePerete(e, l)) delete e.spatiuSpate; if (e.simbol === 'CT' && C.evacuareInCamera(e, l)) spune(EVACUARE_IN_CAMERA); }
   if (e.simbol === 'IP' || e.simbol === 'EP') { if (G.peConducta(e, l)) G.aranjeazaConducte(l); }
+  if (e.pasant) G.peConducta(e, l, 0.7);
   if (e.tip === 'punct_traseu' && e.text === G.INTRARE) { const w = G.peretele({ x: e.x1, y: e.y1 }, l, 1.5); if (w) { const q = G.proiectie({ x: e.x1, y: e.y1 }, w); e.x1 = G.r4(q.x); e.y1 = G.r4(q.y); } }
 }
 
@@ -283,6 +320,7 @@ const UNELTE = {
   usa: { nume: 'Ușă', indiciu: 'Atinge peretele în care e ușa', gol: { tip: 'usa', inaltimeGol: 0 }, latime: 0.9 },
   fereastra: { nume: 'Geam', indiciu: 'Atinge peretele în care e geamul', gol: { tip: 'fereastra', inaltimeGol: 1.2 }, latime: 1.2 },
   PRM: SIMB('PRM', 'PRM', { marime: 'G4' }), Contor: SIMB('Contor', 'Contor', { marime: 'G4' }), Coloana: SIMB('Coloana', 'Coloană bloc'),
+  Pasant: { ...SIMB('Contor', 'Contor pasant', { marime: 'G4', pasant: true }), indiciu: 'Atinge conducta în locul contorului pasant' },
   CT: SIMB('CT', 'Centrală'), MG: SIMB('MG', 'Aragaz'), Conv: SIMB('Conv', 'Convector'), Arz: SIMB('Arz', 'Arzător'),
   intrare: { nume: 'Intrare în imobil', indiciu: 'Atinge peretele pe unde intră conducta', el: { tip: 'punct_traseu', text: G.INTRARE } },
   IP: SIMB('IP', 'Intră în pământ'), EP: SIMB('EP', 'Iese din pământ'),
@@ -294,7 +332,7 @@ const UNELTE = {
   poza: { nume: 'Poză aici', indiciu: 'Atinge locul din care faci poza', el: { tip: 'poza' } },
   Niv: SIMB('Niv', 'Urcă la etaj')
 };
-const GRUPURI = [['Casă și teren', ['camera', 'perete', 'usa', 'fereastra', 'gard', 'cota', 'text', 'poza']], ['Gaz', ['PRM', 'Contor', 'CT', 'MG', 'Conv', 'Arz', 'intrare', 'punct', 'IP', 'EP', 'conducta', 'Coloana']]];
+const GRUPURI = [['Casă și teren', ['camera', 'perete', 'usa', 'fereastra', 'gard', 'cota', 'text', 'poza']], ['Gaz', ['PRM', 'Contor', 'Pasant', 'CT', 'MG', 'Conv', 'Arz', 'intrare', 'punct', 'IP', 'EP', 'conducta', 'Coloana']]];
 $('adauga').onclick = () => {
   const grupuri = GRUPURI.map(([t, l]) => [h('div', { class: 'grup' }, t), h('div', { class: 'placi' }, [...l, ...(t === 'Gaz' && f.niveluri.length > 1 ? ['Niv'] : [])].map(k => h('button', { 'data-u': k, onclick: () => alegeUnealta(k) }, imagine(k), UNELTE[k].nume)))]);
   sel = cam = null; foaie([...grupuri.flat()]); arata();
@@ -310,7 +348,7 @@ function imagine(k) {
   else if (k === 'text') { x.font = '700 70px system-ui,sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#14191d'; x.fillText('Aa', 78, 66); }
   else if (u.linie) d([{ ...u.linie, x1: -1, y1: 0, x2: 1, y2: 0 }]);
   else if (k === 'IP' || k === 'EP') { d([{ tip: 'conducta', x1: -1, y1: 0, x2: 1, y2: 0 }]); x.strokeStyle = '#14191d'; x.lineWidth = 7; x.lineCap = 'round'; const j = k === 'IP' ? 1 : -1; x.beginPath(); x.moveTo(78, 63 - 42 * j); x.lineTo(78, 63 + 42 * j); x.moveTo(60, 63 + 24 * j); x.lineTo(78, 63 + 42 * j); x.lineTo(96, 63 + 24 * j); x.stroke(); }
-  else { const e = { ...u.el, text: u.el.text === G.INTRARE ? '' : u.el.text, x1: 0, y1: 0 }, m = { PRM: [100, .6, .22], Contor: [200, 0, 0], CT: [120, 0, .22], MG: [165, 0, 0], Conv: [180, 0, -.07], Arz: [230, 0, 0], Coloana: [130, 0, -.12], Niv: [230, 0, 0] }[k]; if (m) { e.x1 = m[1]; e.y1 = m[2]; d([e], m[0]); } else d([w(-1.1, 0, 1.1, 0), { tip: 'conducta', x1: 0, y1: -.9, x2: 0, y2: .9 }, e].slice(k === 'punct' ? 1 : 0), 70); }
+  else { const e = { ...u.el, text: u.el.text === G.INTRARE ? '' : u.el.text, x1: 0, y1: 0 }, m = { PRM: [100, .6, .22], Contor: [200, 0, 0], CT: [120, 0, .22], MG: [165, 0, 0], Conv: [180, 0, -.07], Arz: [230, 0, 0], Coloana: [130, 0, -.12], Niv: [230, 0, 0] }[k]; if (m) { e.x1 = m[1]; e.y1 = m[2]; d([e], m[0]); } else d(k === 'Pasant' ? [{ tip: 'conducta', x1: -.6, y1: 0, x2: .6, y2: 0 }, { ...e, pasant: false }] : [w(-1.1, 0, 1.1, 0), { tip: 'conducta', x1: 0, y1: -.9, x2: 0, y2: .9 }, e].slice(k === 'punct' ? 1 : 0), k === 'Pasant' ? 120 : 70); }
   return q;
 }
 function alegeUnealta(k) {
@@ -425,9 +463,9 @@ function campNumar(eticheta, val, pune, o = {}) {
 // ------------------------- foaia de jos și proprietățile -------------------------
 let laInchidere = null;
 function foaie(continut, o = {}) {
-  laInchidere = o.inchis || null; $('foaie').className = o.props ? 'props' : ''; $('foaie').replaceChildren(...continut.filter(Boolean)); $('foaie').hidden = false; $('foaie').scrollTop = 0; $('umbra').hidden = !!o.props;
+  evid = null; laInchidere = o.inchis || null; $('foaie').className = o.props ? 'props' : ''; $('foaie').replaceChildren(...continut.filter(Boolean)); $('foaie').hidden = false; $('foaie').scrollTop = 0; $('umbra').hidden = !!o.props;
 }
-function inchideFoaia() { $('foaie').hidden = true; if (mutat && v.ox === mutat.la.ox && v.oy === mutat.la.oy && v.s === mutat.la.s) { Object.assign(v, mutat.din); arata(); } mutat = null; $('umbra').hidden = true; const g = laInchidere; laInchidere = null; g?.(); }
+function inchideFoaia() { $('foaie').hidden = true; if (evid) { evid = null; arata(); } if (mutat && v.ox === mutat.la.ox && v.oy === mutat.la.oy && v.s === mutat.la.s) { Object.assign(v, mutat.din); arata(); } mutat = null; $('umbra').hidden = true; const g = laInchidere; laInchidere = null; g?.(); }
 $('umbra').onclick = () => inchideFoaia();
 function selecteaza(e) { cam = null; sel = e?.id || null; if (e) { arataProprietati(); tineInVedere([e]); } else inchideFoaia(); arata(); }
 /** Planul se mută cât să nu stea elementul sub foaia de proprietăți. */
@@ -443,11 +481,12 @@ function muta(l) {
   if (y2 > jos) v.oy -= y2 - jos; else if (y1 < sus) v.oy += sus - y1;
   if (x2 > dr) v.ox -= x2 - dr; else if (x1 < st) v.ox += st - x1;
 }
+const MARIMI = ['G4', 'G6', 'G10', 'G16', 'G25'].map(x => [x, x]);
 const NUME = { perete: 'Perete', fereastra: 'Geam', usa: 'Ușă', conducta: 'Conductă', gard: 'Gard / limită', cota: 'Cotă', text: 'Text', punct_traseu: 'Conducta trece pe aici', PRM: 'PRM', PM: 'PM', Contor: 'Contor', CT: 'Centrală', MG: 'Aragaz', Conv: 'Convector', Arz: 'Arzător', IP: 'Intră în pământ', EP: 'Iese din pământ', Coloana: 'Coloană', Niv: 'Urcare la etaj' };
 function alege(optiuni, curent, pune) { return h('div', { class: 'alege' }, optiuni.map(([k, t]) => h('button', { 'aria-pressed': String(k === curent), onclick: () => pune(k) }, t))); }
 function arataProprietati() {
   const e = ales(); if (!e) return cam ? undefined : inchideFoaia(); const l = elem(), camp = (t, val, pune, o) => campNumar(t, val, x => { schimba(() => pune(x), e.tip === 'perete' || G.eGol(e)); arataProprietati(); }, o);
-  const cap = h('div', { class: 'cap' }, h('b', {}, e.text === G.INTRARE ? 'Intrare în imobil' : NUME[e.simbol || e.tip] || e.tip),
+  const cap = h('div', { class: 'cap' }, h('b', {}, e.text === G.INTRARE ? 'Intrare în imobil' : e.pasant ? 'Contor pasant' : NUME[e.simbol || e.tip] || e.tip),
     h('button', { class: 'rosu', 'aria-label': 'Șterge', onclick: sterge }, 'Șterge'), h('button', { 'aria-label': 'Închide', onclick: () => selecteaza(null) }, '✕'));
   const p = [cap], cm = h('div', { class: 'campuri' }); p.push(cm);
   if (e.tip === 'perete') {
@@ -468,9 +507,12 @@ function arataProprietati() {
   else if (e.tip === 'cota') cm.append(camp('Lungime (m)', G.lungime(e), x => G.schimbaLungimea(l, e, x), { min: 0.05 }));
   else if (e.tip === 'text') { cm.append(campText('Text', e, 'text')); p.push(h('div', { class: 'alege' }, CAMERE.map(n => h('button', { 'aria-pressed': String(n === e.text), onclick: () => { schimba(() => schimbaNumele(e, n), true); arataProprietati(); } }, n)))); }
   else if (e.tip === 'simbol') {
-    if (['PRM', 'PM', 'Contor'].includes(e.simbol)) { p.push(alege([['PRM', 'PRM'], ['PM', 'PM'], ['Contor', 'Contor fără cutie']], e.simbol, k => { schimba(() => e.simbol = k, true); arataProprietati(); }), alege(['G4', 'G6', 'G10', 'G16', 'G25'].map(x => [x, x]), e.marime || 'G4', k => { schimba(() => { e.marime = k; f.tipContor = k; }); arataProprietati(); })); }
+    if (e.pasant) p.push(alege(MARIMI, e.marime || 'G4', k => { schimba(() => e.marime = k); arataProprietati(); }), h('p', { class: 'nota' }, 'Conducta trece prin el. Robinetul dinaintea lui îl pune programul.'));
+    else if (['PRM', 'PM', 'Contor'].includes(e.simbol)) { p.push(alege([['PRM', 'PRM'], ['PM', 'PM'], ['Contor', 'Contor fără cutie']], e.simbol, k => { schimba(() => e.simbol = k, true); arataProprietati(); }), alege(MARIMI, e.marime || 'G4', k => { schimba(() => { e.marime = k; f.tipContor = k; }); arataProprietati(); })); }
     if (G.CONSUMATORI.includes(e.simbol)) cm.append(campNumar('Putere (kW)', e.putereKw || null, x => { schimba(() => { if (x) e.putereKw = x; else delete e.putereKw; }); }, { gol: true, z: 1 }), campText('Observație', e, 'nota', 'ex. marcă, model'));
-    if (!['Coloana', 'Niv', 'IP', 'EP'].includes(e.simbol)) p.push(h('div', { class: 'rand mic' }, [[90, '⟲ 90°'], [-90, '⟳ 90°'], [15, '⟲ 15°'], [-15, '⟳ 15°']].map(([g, t]) => h('button', { class: 'simplu', onclick: () => { schimba(() => G.roteste(e, g, l), true); arataProprietati(); } }, t))));
+    if (e.simbol === 'CT') p.push(alege([['etans', 'Etanșă'], ['natural', 'Tiraj natural']], e.tiraj || 'etans', k => { schimba(() => { if (k === 'natural') e.tiraj = k; else delete e.tiraj; }); arataProprietati(); }));
+    if (!e.pasant && !['Coloana', 'Niv', 'IP', 'EP'].includes(e.simbol)) p.push(h('div', { class: 'rand mic' }, [[90, '⟲ 90°'], [-90, '⟳ 90°'], [15, '⟲ 15°'], [-15, '⟳ 15°']].map(([g, t]) => h('button', { class: 'simplu', onclick: () => { schimba(() => G.roteste(e, g, l), true); arataProprietati(); } }, t))));
+    if (G.eCutie(e) && deMana(l).length) p.push(h('div', { class: 'rand' }, h('button', { class: 'simplu', onclick: () => schimba(() => e.inversat = !e.inversat) }, 'Ieșirea pe partea cealaltă')));
     if (e.simbol === 'CT') { const c = G.evacuarea(e, l); p.push(h('p', { class: 'nota' }, !c ? 'În spatele centralei nu e niciun perete: evacuarea gazelor nu are pe unde ieși.' : C.evacuareInCamera(e, l) ? EVACUARE_IN_CAMERA : `Evacuarea gazelor: ${nr(c.lungime)} m, prin peretele de ${Math.round(c.grosime * 100)} cm.`)); }
   }
   if (!cm.childElementCount) cm.remove();
@@ -480,7 +522,7 @@ function arataProprietati() {
 function campText(t, e, k, exemplu = '') { return h('label', { class: 'camp' }, t, h('input', { value: e[k] || '', placeholder: exemplu, autocomplete: 'off', onchange: x => schimba(() => { const val = x.target.value.trim(); if (e.tip === 'text') return schimbaNumele(e, val || 'Text'); if (val) e[k] = val; else delete e[k]; }) })); }
 function sterge() {
   const e = ales(); if (!e) return; const l = elem();
-  schimba(() => { const gol = e.tip === 'perete' ? l.filter(g => G.eGol(g) && G.pereteleGolului(g, l) === e) : []; const ramase = l.filter(x => x !== e && !gol.includes(x)); l.length = 0; l.push(...ramase); if (e.simbol === 'IP' || e.simbol === 'EP' || e.tip === 'conducta') { for (const x of l) if (e.tip === 'conducta') delete x.automat; G.aranjeazaConducte(l); } if (G.CONSUMATORI.includes(e.simbol) || G.SURSE.includes(e.simbol)) if (!sePoate() && deMana(l).length === 0) { const r = l.filter(x => !G.eConducta(x)); l.length = 0; l.push(...r); } }, e.tip !== 'conducta' && e.tip !== 'text' && e.tip !== 'gard' && e.tip !== 'cota');
+  schimba(() => { const gol = e.tip === 'perete' ? l.filter(g => G.eGol(g) && G.pereteleGolului(g, l) === e) : []; const ramase = l.filter(x => x !== e && !gol.includes(x)); l.length = 0; l.push(...ramase); if (e.simbol === 'IP' || e.simbol === 'EP' || e.tip === 'conducta') { for (const x of l) if (e.tip === 'conducta') delete x.automat; G.aranjeazaConducte(l); } if (G.CONSUMATORI.includes(e.simbol) || G.eSursa(e)) if (!sePoate() && deMana(l).length === 0) { const r = l.filter(x => !G.eConducta(x)); l.length = 0; l.push(...r); } }, e.tip !== 'conducta' && e.tip !== 'text' && e.tip !== 'gard' && e.tip !== 'cota');
   selecteaza(null);
 }
 
@@ -488,7 +530,7 @@ function sterge() {
 let lucrator = null, nrCerere = 0, ceasTraseu, asteapta = null;
 function porneste() { if (lucrator) return lucrator; lucrator = new Worker('lucrator.js', { type: 'module' }); lucrator.onmessage = ({ data }) => { const da = cereri.get(data.nr); if (da) { cereri.delete(data.nr); da(data.r); } else primeste(data); }; lucrator.onerror = () => { lucrator = null; for (const da of cereri.values()) da({ reusit: false, mesaj: 'Calculul nu a pornit pe acest telefon.' }); cereri.clear(); if (asteapta) primeste({ nr: asteapta.nr, r: { reusit: false, mesaj: 'Calculul traseului nu a pornit pe acest telefon.' } }); }; lucrator.postMessage({ nr: 0 }); return lucrator; }
 const deMana = l => l.filter(e => G.eConducta(e) && !e.automat);
-const sePoate = () => { const l = elem(); return (l.some(e => G.SURSE.includes(e.simbol)) || (niv > 0 && l.some(e => e.simbol === 'Niv'))) && l.some(e => G.CONSUMATORI.includes(e.simbol) || (niv === 0 && e.simbol === 'Niv')); };
+const sePoate = () => { const l = elem(); return (l.some(G.eSursa) || (niv > 0 && l.some(e => e.simbol === 'Niv'))) && l.some(e => G.CONSUMATORI.includes(e.simbol) || (niv === 0 && e.simbol === 'Niv')); };
 function traseuAutomat() {
   clearTimeout(ceasTraseu); if (!sePoate()) { $('stare').hidden = true; return; }
   // Conducta corectată de mână nu se strică singură: se refă doar când o cere proiectantul.
@@ -500,7 +542,7 @@ function cereTraseu() { asteapta = { nr: ++nrCerere, ver, id: f.id, niv }; stare
 function primeste({ nr: n, r }) {
   if (!asteapta || n !== asteapta.nr) return; const a = asteapta; asteapta = null; if (!f || f.id !== a.id) return;
   if (ver !== a.ver || prins?.vechi || niv !== a.niv) { if (niv === a.niv && sePoate()) ceasTraseu = setTimeout(cereTraseu, 300); return; }
-  if (!r.reusit) { stareTraseu('Conducta nu s-a putut trasa', () => spune(r.mesaj, 7000)); spune(r.mesaj, 6000); return; }
+  if (!r.reusit) { stareTraseu('Conducta nu s-a putut trasa', () => spune(r.mesaj, 7000)); spune(r.mesaj, 6000); arata(); return; }
   f.niveluri[niv].elemente = r.elemente; ver++; salveaza(); if (cam && $('foaie').hidden) arataCamera(); if (sel && !$('foaie').contains(document.activeElement)) { if (ales()) arataProprietati(); else inchideFoaia(); } arata();
   if (r.avertismente.length) stareTraseu('Verifică traseul', () => { $('stare').hidden = true; spune(r.avertismente.join(' '), 9000); }); else $('stare').hidden = true;
 }
@@ -520,6 +562,8 @@ function paginaDate() {
   const camp = (t, k, o = {}) => h('label', { class: 'camp' + (o.lat ? ' lat' : '') }, t, h(o.zona ? 'textarea' : 'input', { value: f[k], placeholder: o.ex || '', inputMode: o.mod || 'text', autocomplete: 'off', oninput: e => { f[k] = e.target.value; $('titlu').textContent = numeFisa(f); salveaza(); } }));
   $('date').replaceChildren(h('div', { class: 'campuri' }, camp('Client', 'client', { lat: true }), camp('Adresa lucrării', 'adresa', { lat: true }), camp('Telefon', 'telefon', { mod: 'tel' }), camp('Nr. ATR', 'nrAtr')),
     h('div', { class: 'grup' }, 'Tipul imobilului'), alege([['Casă', 'Casă'], ['Bloc', 'Bloc'], ['Spațiu comercial', 'Spațiu comercial']], f.tipImobil, k => { f.tipImobil = k; salveaza(); paginaDate(); }),
+    h('div', { class: 'grup' }, 'Structura'), alege(D.STRUCTURI.map(x => [x, x]), f.structura || D.STRUCTURI[0], k => { f.structura = k; salveaza(); paginaDate(); }),
+    h('div', { class: 'grup' }, 'Geamurile'), alege(D.GEAMURI.map(x => [x, x]), f.geamuri || D.GEAMURI[0], k => { f.geamuri = k; salveaza(); paginaDate(); }),
     camp('Observații', 'observatii', { zona: true, ex: 'ce trebuie să știi la birou' }),
     h('button', { class: 'simplu rosu', style: 'margin-top:26px;width:100%', onclick: () => foaie([h('div', { class: 'cap' }, h('b', {}, 'Ștergi fișa?')), h('p', { class: 'nota' }, 'Schița și pozele se șterg din telefon și nu se mai pot recupera.'), h('div', { class: 'rand' }, h('button', { class: 'simplu', onclick: () => inchideFoaia() }, 'Păstrează'), h('button', { class: 'simplu rosu', onclick: async () => { clearTimeout(ceasSalvare); const x = f; await D.stergeFisa(x); arataLista(); } }, 'Șterge fișa'))]) }, 'Șterge fișa'));
 }
@@ -569,23 +613,23 @@ async function foaiePoza(id) {
 function ceLipseste() {
   const l = f.niveluri.flatMap(n => n.elemente), r = []; const are = t => l.some(t);
   if (!f.client.trim()) r.push('Numele clientului'); if (!f.adresa.trim()) r.push('Adresa lucrării'); if (!f.harta) r.push('Coordonatele, pentru planșa G1');
-  if (!are(e => e.tip === 'perete')) r.push('Pereții casei'); if (!are(e => G.SURSE.includes(e.simbol))) r.push('Contorul / PRM-ul'); if (!are(e => G.CONSUMATORI.includes(e.simbol))) r.push('Consumatorii');
+  if (!are(e => e.tip === 'perete')) r.push('Pereții casei'); if (!are(G.eSursa)) r.push('Contorul / PRM-ul'); if (!are(e => G.CONSUMATORI.includes(e.simbol))) r.push('Consumatorii');
   else if (!are(G.eConducta)) r.push('Conducta');
   if (are(e => e.simbol === 'CT' && !e.putereKw)) r.push('Puterea centralei');
-  if (are(e => e.simbol === 'MG') && !are(e => e.tip === 'fereastra')) r.push('Geamurile (suprafața vitrată la aragaz)');
+  if (!probleme && are(e => e.simbol === 'MG') && !are(e => e.tip === 'fereastra')) r.push('Geamurile (suprafața vitrată la aragaz)');
   if (!f.poze.length) r.push('Poze'); return r;
 }
 $('trimite').onclick = async () => {
   if (asteapta) { spune('Aștept să se termine traseul conductei.'); return; }
   lasaUnealta(); sel = cam = null; await salveazaAcum();
-  trimite({ titlu: 'Trimite fișa', ce: 'Fișa', previz: 'Prima pagină a fișei', nume: `Teren ${numeFisa(f)} ${D.ziua(new Date())}`, lipsa: ceLipseste(), gata: 'Fișa e completă.', pregateste: () => fisaPdf(f) });
+  trimite({ titlu: 'Trimite fișa', ce: 'Fișa', previz: 'Prima pagină a fișei', nume: `Teren ${numeFisa(f)} ${D.ziua(new Date())}`, lipsa: ceLipseste(), probleme, gata: 'Fișa e completă.', pregateste: () => fisaPdf(f) });
 };
 /** Foaia de trimitere, aceeași pentru fișa de teren și pentru deviz. */
-async function trimite({ titlu, ce, previz: descriere, nume, lipsa, gata, pregateste }) {
+async function trimite({ titlu, ce, previz: descriere, nume, lipsa, probleme = null, gata, pregateste }) {
   const buton = h('button', { class: 'mare', disabled: true }, 'Pregătesc documentul…'), jos = h('button', { class: 'simplu', disabled: true }, 'Salvează în telefon');
   const previz = h('img', { class: 'poza', alt: descriere });
   foaie([h('div', { class: 'cap' }, h('b', {}, titlu), h('button', { 'aria-label': 'Închide', onclick: () => inchideFoaia() }, '✕')), previz,
-    lipsa.length ? h('div', {}, h('div', { class: 'grup' }, 'Înainte să pleci, mai lipsesc:'), h('ul', { class: 'lipsa' }, lipsa.map(x => h('li', {}, x)))) : h('p', { class: 'nota' }, gata), buton, h('div', { class: 'rand' }, jos)]);
+    lipsa.length ? h('div', {}, h('div', { class: 'grup' }, 'Înainte să pleci, mai lipsesc:'), h('ul', { class: 'lipsa' }, lipsa.map(x => h('li', {}, x)))) : !probleme?.length && h('p', { class: 'nota' }, gata), probleme?.length && h('div', {}, h('div', { class: 'grup' }, 'De rezolvat pe plan:'), h('ul', { class: 'probleme' }, probleme.map(p => h('li', {}, h('button', { onclick: () => { pagina('plan'); arataProblema(p); } }, semn(p), h('span', {}, p.text)))))), buton, h('div', { class: 'rand' }, jos)]);
   try {
     // PDF-ul se face înainte de apăsare: foaia de trimitere a telefonului se deschide doar imediat după atingere.
     const { octeti, prima } = await pregateste(); previz.src = prima;
@@ -610,9 +654,9 @@ export async function fisaPdf(f) {
     const [q, x] = foaieNoua(); let y = 46;
     y = scrie(x, i ? `${numeFisa(f)}, ${n.nume.toLowerCase()}` : numeFisa(f), 36, y, 20, 700);
     if (!i) {
-      const cons = f.niveluri.flatMap(m => m.elemente).filter(e => G.CONSUMATORI.includes(e.simbol)).map(e => NUME[e.simbol].toLowerCase() + (e.putereKw ? ` ${nr(e.putereKw, 1)} kW` : ''));
+      const cons = f.niveluri.flatMap(m => m.elemente).filter(e => G.CONSUMATORI.includes(e.simbol)).map(e => NUME[e.simbol].toLowerCase() + (e.putereKw ? ` ${nr(e.putereKw, 1)} kW` : '') + (e.tiraj === 'natural' ? ' cu tiraj natural' : ''));
       const lc = f.niveluri.flatMap(m => m.elemente).filter(G.eConducta).reduce((s, e) => s + G.lungime(e), 0);
-      for (const t of [f.client && f.adresa, f.telefon && 'Telefon: ' + f.telefon, f.nrAtr && 'ATR: ' + f.nrAtr, f.harta && `Coordonate: ${f.harta.lat.toFixed(6)}, ${f.harta.lon.toFixed(6)}`, cons.length && 'Consumatori: ' + cons.join(', '), lc && `Conductă pe plan: ${nr(lc, 1)} m`, 'Fișă de teren, ' + new Date().toLocaleDateString('ro-RO'), f.observatii && 'Observații: ' + f.observatii]) if (t) y = scrie(x, t, 36, y, 11);
+      for (const t of [f.client && f.adresa, f.telefon && 'Telefon: ' + f.telefon, f.nrAtr && 'ATR: ' + f.nrAtr, f.harta && `Coordonate: ${f.harta.lat.toFixed(6)}, ${f.harta.lon.toFixed(6)}`, cons.length && 'Consumatori: ' + cons.join(', '), `Structura: ${(f.structura || D.STRUCTURI[0]).toLowerCase()}. Geamuri: ${(f.geamuri || D.GEAMURI[0]).toLowerCase()}`, lc && `Conductă pe plan: ${nr(lc, 1)} m`, 'Fișă de teren, ' + new Date().toLocaleDateString('ro-RO'), f.observatii && 'Observații: ' + f.observatii]) if (t) y = scrie(x, t, 36, y, 11);
     }
     const b = G.cutie(n.elemente);
     if (b) { const w = Math.round((L - 56) * k), z = Math.round((H - y - 40) * k), p = document.createElement('canvas'); p.width = w; p.height = z; const m = 0.9, s = Math.min(w / (b.x2 - b.x1 + 2 * m), z / (b.y2 - b.y1 + 2 * m), 170), px = p.getContext('2d'); px.fillStyle = '#fff'; px.fillRect(0, 0, w, z); deseneaza(px, { s, ox: w / 2 - (b.x1 + b.x2) / 2 * s, oy: z / 2 + (b.y1 + b.y2) / 2 * s, dpr: k * 0.75 }, n.elemente, { cote: true, poze: f.poze.map((r, j) => ({ ...r, nr: j + 1 })).filter(r => (r.nivel ?? 0) === i) }); x.drawImage(p, 28, y, w / k, z / k); }

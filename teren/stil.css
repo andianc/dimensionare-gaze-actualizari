@@ -90,3 +90,7 @@ ul.lipsa{margin:8px 0 12px;padding:0;list-style:none}ul.lipsa li{padding:9px 0;b
 .atentie{margin:12px 0;padding:10px 14px 10px 32px;border:2px solid var(--g);border-radius:12px;font-size:16px}
 details{margin-top:14px}summary{min-height:44px;display:flex;align-items:center;font-weight:700;cursor:pointer}summary::before{content:"›";font-size:24px;margin-right:10px;transition:transform .15s}details[open] summary::before{transform:rotate(90deg)}
 .rand.coloana{flex-direction:column;margin-top:22px}.rand.coloana>*{flex:none}
+
+#probleme{top:10px;left:50%;transform:translateX(-50%);padding:0 14px;white-space:nowrap;border-radius:23px;background:var(--g);border:0;font-weight:700;max-width:calc(100% - 210px)}#probleme.grav{background:var(--r);color:#fff}
+.probleme{list-style:none;margin:0;padding:0}.probleme button{width:100%;min-height:52px;text-align:left;display:flex;gap:12px;align-items:flex-start;padding:11px 0;border-bottom:1px solid var(--l);font-size:16px}
+.semn{flex:none;width:24px;height:24px;border-radius:50%;background:var(--g);font-weight:800;text-align:center;line-height:24px}.semn.grav{background:var(--r);color:#fff}
