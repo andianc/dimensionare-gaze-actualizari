@@ -1,6 +1,6 @@
 {
- "versiune": "1.44.0",
- "pachet": "DimensionareGaze_1.44.0.zip",
- "sha256": "ad801d3e626ec403ae5e5cddcb94b48faecdcc820d79916af4d12d68d2c146d8",
- "note": "«Deschide» primește și proiecte din programul de termice (.pterm): proiect nou de gaze cu clientul, adresa, planul imobilului și centralele."
+ "versiune": "1.45.0",
+ "pachet": "DimensionareGaze_1.45.0.zip",
+ "sha256": "ddc5a988eca23d17236aeeffe5847bc05dc9e4a04bf829f74af732ee17f98cb0",
+ "note": "Setări: scanările autorizațiilor ANRE și ale legitimațiilor, oricâți instalatori pentru proiectare și execuție. Racorduri și extinderi: alt proiectant sau executant, scris direct în proiect. Extinderi: ATR-ul și soluția se importă în fereastra de branșament."
 }
