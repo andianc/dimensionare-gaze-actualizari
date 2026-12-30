@@ -1,6 +1,6 @@
 {
- "versiune": "1.48.3",
- "pachet": "DimensionareGaze_1.48.3.zip",
- "sha256": "448b9e157336dc0adedc9636755edde548fa58c462624e52d43212cfec528936",
- "note": "Corectură: în Setări, etichetele lungi nu mai acoperă câmpurile"
+ "versiune": "1.49.0",
+ "pachet": "DimensionareGaze_1.49.0.zip",
+ "sha256": "051db923f3e8a23ee39a08da6d6dae8621c7edb9c5e4ee4e724cb414c2b0871c",
+ "note": "Ecranul principal: proiecte recente cu căutare și sortare, nimic ales din greșeală, texte mai clare"
 }
